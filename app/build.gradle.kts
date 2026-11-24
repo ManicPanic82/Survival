@@ -29,6 +29,13 @@ android {
         }
     }
 
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/jni/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+
     lint {
         // SQLiteDatabase is deprecated in favor of androidx wrappers; we deliberately use the
         // framework API here so FTS5 availability stays verifiable per device.

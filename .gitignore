@@ -11,4 +11,5 @@ app/src/main/assets/corpus.db
 
 # Dev notes
 *.log
+app/.cxx/
 nul
