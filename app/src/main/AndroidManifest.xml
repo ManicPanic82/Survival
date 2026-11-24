@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Phase 6: add androidx.core.app.ShortcutManagerImpl for "first aid" chip,
+         FOREGROUND_SERVICE_MEDIA for later LLM service if we later add a service wrapper -->
+    <application
+        android:allowBackup="false"
+        android:label="@string/app_name"
+        android:largeHeap="false">
+        <activity
+            android:name=".ui.MainActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|screenLayout|uiMode|keyboardHidden|locale|density|fontScale|touchscreen|colorMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+    <uses-permission android:name="android.permission.INTERNET" />
+</manifest>

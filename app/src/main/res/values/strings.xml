@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Survival</string>
+    <string name="search_hint">Search survival or first-aid topics</string>
+    <string name="no_results">No results. Try a different topic like \"purify water\", \"treat bleeding\", or \"dehydration\".</string>
+    <string name="retry">Try again</string>
+</resources>

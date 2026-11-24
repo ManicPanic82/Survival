@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "note": "Phase 1 scaffold — questions will be authored per corpus as it grows (see eval/README.md). Each entry has an author + golden source for Phase 5 scoring.",
+  "entries": []
+}

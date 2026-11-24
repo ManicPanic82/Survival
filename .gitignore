@@ -1,0 +1,14 @@
+# Gradle / Android build
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+.vscode/
+
+# Prepared corpus + assets (rebuild with scripts/prepare_corpus.py)
+app/src/main/assets/corpus.db
+
+# Dev notes
+*.log
+nul
