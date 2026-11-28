@@ -4,7 +4,11 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,22 +19,25 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.Book
-import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -42,29 +49,91 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.manicpanic.survival.data.SurvivalDatabase
+import com.manicpanic.survival.data.SurvivalRepository
+import com.manicpanic.survival.ui.components.ToolkitCard
+import com.manicpanic.survival.ui.screens.AssistantScreen
+import com.manicpanic.survival.ui.screens.EmergencyScreen
+import com.manicpanic.survival.ui.screens.FirstAidScreen
+import com.manicpanic.survival.ui.screens.KnowledgeScreen
+import com.manicpanic.survival.ui.screens.PreparednessScreen
+import kotlinx.coroutines.launch
 
 @Composable
 fun SurvivalApp() {
+    val context = LocalContext.current
+    val repository = remember(context) {
+        val db = SurvivalDatabase.getInstance(context)
+        SurvivalRepository(db.knowledgeDao(), db.preparednessDao())
+    }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(repository) {
+        repository.ensureSeeded()
+    }
+
+    val knowledgeRecords by repository.observeApprovedKnowledge()
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    var knowledgeQuery by remember { mutableStateOf("") }
+    val searchedKnowledgeRecords by remember(knowledgeQuery, repository) {
+        repository.searchApprovedKnowledge(knowledgeQuery)
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val knowledgeCategories = remember(knowledgeRecords) {
+        knowledgeRecords.map { it.category }.distinct().sorted()
+    }
+    val preparednessItems by repository.observePreparednessItems()
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+
     var selectedDestination by remember { mutableStateOf(AppDestination.HOME) }
     val isOnline = rememberNetworkStatus()
 
     Scaffold(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding(),
+        containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            NavigationBar {
-                AppDestination.entries.forEach { destination ->
-                    NavigationBarItem(
-                        selected = selectedDestination == destination,
-                        onClick = { selectedDestination = destination },
-                        icon = { DestinationIcon(destination) },
-                        label = { Text(destination.label, maxLines = 1) }
-                    )
+            Column(
+                modifier = Modifier
+                    .background(Color(0xFF161A1E))
+                    .navigationBarsPadding()
+            ) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 1.dp)
+                NavigationBar(
+                    containerColor = Color(0xFF161A1E),
+                    tonalElevation = 0.dp
+                ) {
+                    AppDestination.entries.forEach { destination ->
+                        NavigationBarItem(
+                            selected = selectedDestination == destination,
+                            onClick = { selectedDestination = destination },
+                            icon = { DestinationIcon(destination) },
+                            label = { Text(destination.label, maxLines = 1, style = MaterialTheme.typography.labelSmall) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.onSurface,
+                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                indicatorColor = Color.Transparent,
+                                unselectedIconColor = Color(0xFF7D8590),
+                                unselectedTextColor = Color(0xFF7D8590)
+                            )
+                        )
+                    }
                 }
             }
         }
@@ -77,7 +146,27 @@ fun SurvivalApp() {
             AppHeader(isOnline = isOnline)
             when (selectedDestination) {
                 AppDestination.HOME -> HomeScreen(onNavigate = { selectedDestination = it })
-                else -> DestinationScreen(destination = selectedDestination)
+                AppDestination.EMERGENCY -> EmergencyScreen(
+                    records = knowledgeRecords,
+                    onOpenFirstAid = { selectedDestination = AppDestination.FIRST_AID }
+                )
+                AppDestination.ASSISTANT -> AssistantScreen(records = knowledgeRecords)
+                AppDestination.KNOWLEDGE -> KnowledgeScreen(
+                    records = searchedKnowledgeRecords,
+                    allCategories = knowledgeCategories,
+                    searchQuery = knowledgeQuery,
+                    onSearchQueryChange = { knowledgeQuery = it }
+                )
+                AppDestination.FIRST_AID -> FirstAidScreen(
+                    records = knowledgeRecords,
+                    onOpenEmergency = { selectedDestination = AppDestination.EMERGENCY }
+                )
+                AppDestination.PREPAREDNESS -> PreparednessScreen(
+                    items = preparednessItems,
+                    onToggle = { id, checked ->
+                        scope.launch { repository.togglePreparednessItem(id, checked) }
+                    }
+                )
             }
         }
     }
@@ -97,7 +186,8 @@ private fun AppHeader(isOnline: Boolean) {
                     text = "SURVIVAL AI",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.4.sp
+                    letterSpacing = 1.4.sp,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     text = "Prepared. Informed. Resilient.",
@@ -105,20 +195,39 @@ private fun AppHeader(isOnline: Boolean) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            val badgeContainer = if (isOnline) MaterialTheme.colorScheme.primaryContainer
+            else MaterialTheme.colorScheme.tertiaryContainer
+            val badgeContent = if (isOnline) MaterialTheme.colorScheme.onPrimaryContainer
+            else MaterialTheme.colorScheme.onTertiaryContainer
+            val dotColor = if (isOnline) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.tertiary
+
             Surface(
-                color = if (isOnline) MaterialTheme.colorScheme.secondaryContainer
-                else MaterialTheme.colorScheme.tertiaryContainer,
+                color = badgeContainer,
                 shape = RoundedCornerShape(50),
+                border = BorderStroke(1.dp, dotColor.copy(alpha = 0.45f)),
                 modifier = Modifier.semantics {
                     contentDescription = if (isOnline) "Network available" else "Offline mode"
                 }
             ) {
-                Text(
-                    text = if (isOnline) "ONLINE" else "OFFLINE",
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(dotColor)
+                    )
+                    Text(
+                        text = if (isOnline) "ONLINE" else "OFFLINE",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = badgeContent
+                    )
+                }
             }
         }
     }
@@ -128,65 +237,127 @@ private fun AppHeader(isOnline: Boolean) {
 private fun HomeScreen(onNavigate: (AppDestination) -> Unit) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = "Your safety starts here.",
                     style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
                     text = "Practical guidance for emergencies, preparation and everyday resilience.",
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
         item {
-            Card(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-                shape = RoundedCornerShape(20.dp),
-                onClick = { onNavigate(AppDestination.EMERGENCY) }
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(
-                    modifier = Modifier.padding(18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                BentoMetricTile(
+                    label = "Local AI",
+                    value = "Ask AI",
+                    icon = Icons.AutoMirrored.Filled.Chat,
+                    containerColor = Color(0xFF95AA25),
+                    contentColor = Color(0xFF121518),
+                    iconBgColor = Color(0xFF121518).copy(alpha = 0.14f),
+                    modifier = Modifier.weight(1f),
+                    onClick = { onNavigate(AppDestination.ASSISTANT) }
+                )
+                BentoMetricTile(
+                    label = "Offline",
+                    value = "Library",
+                    icon = Icons.Default.Book,
+                    containerColor = Color(0xFFA67815),
+                    contentColor = Color.White,
+                    iconBgColor = Color.Black.copy(alpha = 0.22f),
+                    modifier = Modifier.weight(1f),
+                    onClick = { onNavigate(AppDestination.KNOWLEDGE) }
+                )
+                BentoMetricTile(
+                    label = "Emergency",
+                    value = "SOS",
+                    icon = Icons.Default.Warning,
+                    containerColor = Color(0xFFC9252C),
+                    contentColor = Color.White,
+                    iconBgColor = Color.Black.copy(alpha = 0.22f),
+                    modifier = Modifier.weight(1f),
+                    onClick = { onNavigate(AppDestination.EMERGENCY) }
+                )
+            }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Essentials",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Warning,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.size(34.dp)
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            "Emergency guidance",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onErrorContainer
+                    item {
+                        EssentialSquareTile(
+                            title = "Emergency",
+                            icon = Icons.Default.Warning,
+                            iconTint = Color(0xFFE05A5A),
+                            onClick = { onNavigate(AppDestination.EMERGENCY) }
                         )
-                        Text(
-                            "Open prioritised instructions and escalation information.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onErrorContainer
+                    }
+                    item {
+                        EssentialSquareTile(
+                            title = "First Aid",
+                            icon = Icons.Default.MedicalServices,
+                            iconTint = Color(0xFFD49A2A),
+                            onClick = { onNavigate(AppDestination.FIRST_AID) }
+                        )
+                    }
+                    item {
+                        EssentialSquareTile(
+                            title = "Knowledge",
+                            icon = Icons.Default.Book,
+                            iconTint = Color(0xFF95AA25),
+                            onClick = { onNavigate(AppDestination.KNOWLEDGE) }
+                        )
+                    }
+                    item {
+                        EssentialSquareTile(
+                            title = "Checklists",
+                            icon = Icons.Default.Checklist,
+                            iconTint = Color(0xFF4A9AD4),
+                            onClick = { onNavigate(AppDestination.PREPAREDNESS) }
                         )
                     }
                 }
             }
         }
         item {
-            Text("YOUR TOOLKIT", style = MaterialTheme.typography.labelLarge, letterSpacing = 1.2.sp)
+            Text(
+                text = "Your toolkit",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
         }
         item {
             ToolkitCard(
                 title = "AI Assistant",
                 description = "Ask questions and explore guidance with local AI when available.",
-                icon = { Icon(Icons.Default.Chat, contentDescription = null) },
+                icon = {
+                    Icon(
+                        Icons.AutoMirrored.Filled.Chat,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                },
+                iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
                 onClick = { onNavigate(AppDestination.ASSISTANT) }
             )
         }
@@ -194,7 +365,14 @@ private fun HomeScreen(onNavigate: (AppDestination) -> Unit) {
             ToolkitCard(
                 title = "Knowledge Library",
                 description = "Find practical information designed to work offline.",
-                icon = { Icon(Icons.Default.Book, contentDescription = null) },
+                icon = {
+                    Icon(
+                        Icons.Default.Book,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.tertiary
+                    )
+                },
+                iconContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
                 onClick = { onNavigate(AppDestination.KNOWLEDGE) }
             )
         }
@@ -202,7 +380,14 @@ private fun HomeScreen(onNavigate: (AppDestination) -> Unit) {
             ToolkitCard(
                 title = "First Aid",
                 description = "A dedicated home for reviewed first-aid guidance.",
-                icon = { Icon(Icons.Default.MedicalServices, contentDescription = null) },
+                icon = {
+                    Icon(
+                        Icons.Default.MedicalServices,
+                        contentDescription = null,
+                        tint = Color(0xFFE05A5A)
+                    )
+                },
+                iconContainerColor = Color(0xFF331C1E),
                 onClick = { onNavigate(AppDestination.FIRST_AID) }
             )
         }
@@ -210,7 +395,14 @@ private fun HomeScreen(onNavigate: (AppDestination) -> Unit) {
             ToolkitCard(
                 title = "Preparedness",
                 description = "Build household plans, contacts and supply checklists.",
-                icon = { Icon(Icons.Default.Checklist, contentDescription = null) },
+                icon = {
+                    Icon(
+                        Icons.Default.Checklist,
+                        contentDescription = null,
+                        tint = Color(0xFF4A9AD4)
+                    )
+                },
+                iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                 onClick = { onNavigate(AppDestination.PREPAREDNESS) }
             )
         }
@@ -226,37 +418,59 @@ private fun HomeScreen(onNavigate: (AppDestination) -> Unit) {
 }
 
 @Composable
-private fun ToolkitCard(
-    title: String,
-    description: String,
-    icon: @Composable () -> Unit,
-    onClick: () -> Unit
+private fun BentoMetricTile(
+    label: String,
+    value: String,
+    icon: ImageVector,
+    containerColor: Color,
+    contentColor: Color,
+    iconBgColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        onClick = onClick
+    Surface(
+        modifier = modifier
+            .height(112.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick),
+        color = containerColor,
+        shape = RoundedCornerShape(16.dp)
     ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Surface(
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.size(46.dp)
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(iconBgColor),
+                contentAlignment = Alignment.Center
             ) {
-                androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                    icon()
-                }
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(16.dp)
+                )
             }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Column {
                 Text(
-                    description,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = contentColor.copy(alpha = 0.85f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = contentColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -264,28 +478,41 @@ private fun ToolkitCard(
 }
 
 @Composable
-private fun DestinationScreen(destination: AppDestination) {
-    Column(
+private fun EssentialSquareTile(
+    title: String,
+    icon: ImageVector,
+    iconTint: Color,
+    onClick: () -> Unit
+) {
+    Surface(
         modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .size(width = 88.dp, height = 88.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
-        Text(destination.label, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        Text(destination.description, style = MaterialTheme.typography.bodyLarge)
-        Card(shape = RoundedCornerShape(16.dp)) {
-            Text(
-                text = "This section is part of the Android foundation. Its dedicated functionality will be implemented in the next development milestones.",
-                modifier = Modifier.padding(18.dp),
-                style = MaterialTheme.typography.bodyMedium
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(26.dp)
             )
-        }
-        if (destination == AppDestination.EMERGENCY) {
+            Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "If someone is in immediate danger, contact the appropriate local emergency service now. This prototype does not yet contain verified regional emergency contacts.",
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold
+                text = title,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -296,7 +523,7 @@ private fun DestinationIcon(destination: AppDestination) {
     val image = when (destination) {
         AppDestination.HOME -> Icons.Default.Home
         AppDestination.EMERGENCY -> Icons.Default.Warning
-        AppDestination.ASSISTANT -> Icons.Default.Chat
+        AppDestination.ASSISTANT -> Icons.AutoMirrored.Filled.Chat
         AppDestination.KNOWLEDGE -> Icons.Default.Book
         AppDestination.FIRST_AID -> Icons.Default.MedicalServices
         AppDestination.PREPAREDNESS -> Icons.Default.Checklist

@@ -14,7 +14,9 @@ class SurvivalAppSmokeTest {
     fun homeDashboardRendersOnDevice() {
         composeRule.onNodeWithText("SURVIVAL AI").assertIsDisplayed()
         composeRule.onNodeWithText("Your safety starts here.").assertIsDisplayed()
-        composeRule.onNodeWithText("Emergency guidance").assertIsDisplayed()
+        composeRule.onNodeWithText("Ask AI").assertIsDisplayed()
+        composeRule.onNodeWithText("Library").assertIsDisplayed()
+        composeRule.onNodeWithText("SOS").assertIsDisplayed()
     }
 
     @Test
