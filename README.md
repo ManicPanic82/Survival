@@ -71,7 +71,7 @@ Device capability detection must allow graceful degradation. Lower-end devices m
 └── docs/
 ```
 
-This is a target structure, not a claim that these components have already been implemented.
+This is a target structure, not a claim that every component has already been implemented.
 
 ## Development principles
 
@@ -79,9 +79,11 @@ This is a target structure, not a claim that these components have already been 
 - Develop on feature branches and keep `main` as the stable baseline.
 - Do not merge implementation changes into `main` without explicit review and approval.
 - Prefer small, testable milestones with clear acceptance criteria.
-- Test on physical Android devices across capability tiers.
+- Test on BlueStacks for early UI/functional checks, then physical Android devices across capability tiers.
 - Do not distribute model or knowledge packages until provenance, licensing, integrity, and safety review are addressed.
 
 ## Current status
 
-Repository initialisation and product specification. Application implementation has not yet started.
+Milestone 2 Android foundation scaffold is committed on `feature/android-foundation`. The project includes a Compose application shell, six-section navigation, connectivity status, Room schema/DAO foundations, and initial tests.
+
+**Build and emulator validation are still pending.** See [android/README.md](android/README.md) for Windows setup and BlueStacks instructions.

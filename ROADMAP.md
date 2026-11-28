@@ -12,7 +12,7 @@
 
 ## Milestone 1 — Product specification and architecture
 
-**Status:** Baseline documents established; implementation preparation.
+**Status:** Baseline documents established.
 
 Deliverables:
 - Product, architecture, AI, knowledge, safety, roadmap, and test specifications.
@@ -27,18 +27,24 @@ Exit criteria:
 
 ## Milestone 2 — Android foundation
 
-Deliverables:
+**Status:** Initial scaffold committed; build and BlueStacks validation pending.
+
+Committed foundation:
 - Gradle/Kotlin Android project targeting API 29+.
 - Jetpack Compose application shell and six-section navigation.
-- Design system, app theme, accessibility baseline.
-- Room database foundation and migration tests.
-- Offline/network state indicator.
-- Build and test instructions for Windows and Android Studio.
+- Initial design theme and Home dashboard.
+- Online/offline connectivity indicator.
+- Room database entity, DAO, and database foundation.
+- Unit tests for section definitions and Compose smoke tests.
+- Windows/PowerShell and BlueStacks setup instructions.
+- Gradle wrapper bootstrap script with SHA-256 verification.
 
-Exit criteria:
+Remaining exit criteria:
+- Generate and commit the Gradle wrapper.
 - Debug APK builds reproducibly.
-- App installs and launches on API 29 emulator/device and a current Android device.
-- Navigation works without network.
+- App installs and launches on BlueStacks.
+- Navigation works with network disabled.
+- Automated unit and instrumented smoke tests pass.
 - No model dependency is required to launch.
 
 ## Milestone 3 — Knowledge engine
