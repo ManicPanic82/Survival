@@ -214,7 +214,7 @@ fun AssistantScreen(records: List<KnowledgeEntity>) {
         val trimmed = rawQuery.trim()
         if (trimmed.isEmpty()) return
         messages.add(ChatMessage(id = nextId++, isUser = true, text = trimmed))
-        val reply = SurvivalRepository.answerOfflineQuery(trimmed, records)
+        val reply = SurvivalRepository.answerOfflineQuery(trimmed, records, includePendingReview = true)
         messages.add(
             ChatMessage(
                 id = nextId++,
@@ -247,7 +247,7 @@ fun AssistantScreen(records: List<KnowledgeEntity>) {
                         .background(MaterialTheme.colorScheme.primary)
                 )
                 Text(
-                    text = "Offline Knowledge Retrieval · ${records.size} UK approved guides",
+                    text = "Offline Prototype Retrieval · ${records.size} UK guides (pending review)",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -727,10 +727,15 @@ private fun ExpandableKnowledgeCard(
                     )
                 }
                 Spacer(modifier = Modifier.height(8.dp))
+                val statusLabel = if (record.reviewStatus == "APPROVED") "APPROVED" else "PENDING REVIEW · UNVERIFIED"
                 Text(
-                    text = "${record.jurisdiction} · ${record.reviewStatus} · v${record.version} · ${record.sourceTitle}",
+                    text = "${record.jurisdiction} · $statusLabel · v${record.version} · ${record.sourceTitle}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+                    color = if (record.reviewStatus == "APPROVED") {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.tertiary
+                    }
                 )
             }
         }

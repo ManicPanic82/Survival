@@ -28,6 +28,7 @@ data class KnowledgeEntity(
     val language: String,
     val sourceId: String,
     val sourceTitle: String,
+    val sourceUrl: String,
     val reviewedAtEpochDay: Long?,
     val reviewStatus: String,
     val version: Int

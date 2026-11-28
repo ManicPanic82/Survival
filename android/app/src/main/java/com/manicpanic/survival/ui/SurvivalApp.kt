@@ -87,11 +87,11 @@ fun SurvivalApp() {
         repository.ensureSeeded()
     }
 
-    val knowledgeRecords by repository.observeApprovedKnowledge()
+    val knowledgeRecords by repository.observeDisplayableKnowledge()
         .collectAsStateWithLifecycle(initialValue = emptyList())
     var knowledgeQuery by remember { mutableStateOf("") }
     val searchedKnowledgeRecords by remember(knowledgeQuery, repository) {
-        repository.searchApprovedKnowledge(knowledgeQuery)
+        repository.searchDisplayableKnowledge(knowledgeQuery)
     }.collectAsStateWithLifecycle(initialValue = emptyList())
     val knowledgeCategories = remember(knowledgeRecords) {
         knowledgeRecords.map { it.category }.distinct().sorted()

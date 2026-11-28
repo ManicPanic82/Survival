@@ -41,6 +41,38 @@ interface KnowledgeDao {
     @Query(
         """
         SELECT * FROM knowledge_records
+        WHERE reviewStatus IN ('APPROVED', 'PENDING_REVIEW')
+          AND jurisdiction = :jurisdiction
+        ORDER BY CASE reviewStatus WHEN 'APPROVED' THEN 0 ELSE 1 END,
+        CASE priority
+            WHEN 'CRITICAL' THEN 0
+            WHEN 'URGENT' THEN 1
+            ELSE 2
+        END, category, title
+        """
+    )
+    fun observeDisplayableForPrototype(jurisdiction: String = "UK"): Flow<List<KnowledgeEntity>>
+
+    @Query(
+        """
+        SELECT knowledge_records.* FROM knowledge_records
+        JOIN knowledge_fts ON knowledge_records.rowid = knowledge_fts.rowid
+        WHERE knowledge_fts MATCH :ftsQuery
+          AND knowledge_records.reviewStatus IN ('APPROVED', 'PENDING_REVIEW')
+          AND knowledge_records.jurisdiction = :jurisdiction
+        ORDER BY CASE knowledge_records.reviewStatus WHEN 'APPROVED' THEN 0 ELSE 1 END,
+        CASE knowledge_records.priority
+            WHEN 'CRITICAL' THEN 0
+            WHEN 'URGENT' THEN 1
+            ELSE 2
+        END, knowledge_records.category, knowledge_records.title
+        """
+    )
+    fun searchDisplayableForPrototypeFts(ftsQuery: String, jurisdiction: String = "UK"): Flow<List<KnowledgeEntity>>
+
+    @Query(
+        """
+        SELECT * FROM knowledge_records
         WHERE id = :recordId AND reviewStatus = 'APPROVED'
         LIMIT 1
         """
@@ -52,6 +84,12 @@ interface KnowledgeDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(records: List<KnowledgeEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSources(sources: List<SourceEntity>)
+
+    @Query("SELECT * FROM knowledge_sources ORDER BY authority, title")
+    fun observeSources(): Flow<List<SourceEntity>>
 
     @Query("DELETE FROM knowledge_records WHERE id = :recordId")
     suspend fun deleteById(recordId: String)

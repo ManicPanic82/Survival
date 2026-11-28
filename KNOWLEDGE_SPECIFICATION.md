@@ -67,7 +67,7 @@ Record source terms, copyright/licence, retrieval date, and attribution requirem
 
 ## 6. Search
 
-Initial search: SQLite FTS5 with metadata filters for category, jurisdiction, language, and approval status. Search results should rank approved and applicable records above drafts or inapplicable records; drafts must not be exposed to end users.
+Initial search: Room `@Fts4` (`contentEntity = KnowledgeEntity`) with metadata filters for category, jurisdiction, language, and approval status, chosen for guaranteed Android 10 (API 29)+ compatibility and compile-time SQL verification (FTS5 remains an optional future upgrade if custom ranking is required). Search results must rank approved and applicable records above pending or inapplicable records; drafts must not be exposed as approved guidance.
 
 Evaluate synonyms, spelling errors, abbreviations, and natural-language phrasing. Consider embeddings only if measured search quality warrants their storage and compute costs.
 

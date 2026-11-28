@@ -8,16 +8,18 @@ import org.junit.Test
 
 class SurvivalRepositoryTest {
     @Test
-    fun seedKnowledgeRecordsAreUkApprovedWithProvenance() {
+    fun seedKnowledgeRecordsAreHonestlyPendingReviewWithSourceCatalogue() {
         assertTrue(SurvivalSeedData.knowledgeRecords.isNotEmpty())
+        val sourceIds = SurvivalSeedData.sources.map { it.sourceId }.toSet()
         SurvivalSeedData.knowledgeRecords.forEach { record ->
-            assertEquals("APPROVED", record.reviewStatus)
+            assertEquals("PENDING_REVIEW", record.reviewStatus)
+            assertNull(record.reviewedAtEpochDay)
             assertEquals("UK", record.jurisdiction)
             assertTrue(record.title.isNotBlank())
             assertTrue(record.summary.isNotBlank())
             assertTrue(record.content.isNotBlank())
-            assertTrue(record.sourceId.isNotBlank())
-            assertTrue(record.sourceTitle.isNotBlank())
+            assertTrue(record.sourceId in sourceIds)
+            assertTrue(record.sourceUrl.startsWith("https://"))
         }
     }
 
@@ -39,10 +41,24 @@ class SurvivalRepositoryTest {
     }
 
     @Test
-    fun offlineQueryMatchesRelevantGuidesAndFlagsUrgency() {
+    fun offlineQueryExcludesPendingReviewWhenStrictApprovedOnly() {
         val reply = SurvivalRepository.answerOfflineQuery(
             query = "severe bleeding",
-            records = SurvivalSeedData.knowledgeRecords
+            records = SurvivalSeedData.knowledgeRecords,
+            includePendingReview = false
+        )
+        assertTrue(reply.matchedTitles.isEmpty())
+    }
+
+    @Test
+    fun offlineQueryMatchesApprovedRecordsAndFlagsUrgency() {
+        val approved = SurvivalSeedData.knowledgeRecords.map {
+            it.copy(reviewStatus = "APPROVED", reviewedAtEpochDay = 20001L)
+        }
+        val reply = SurvivalRepository.answerOfflineQuery(
+            query = "severe bleeding",
+            records = approved,
+            includePendingReview = false
         )
         assertTrue(reply.matchedTitles.contains("Severe Bleeding Control"))
         assertTrue(reply.answer.contains("direct pressure"))
@@ -50,20 +66,22 @@ class SurvivalRepositoryTest {
     }
 
     @Test
-    fun offlineQueryExcludesDraftRecords() {
-        val draftOnly = SurvivalSeedData.knowledgeRecords.map { it.copy(reviewStatus = "DRAFT") }
+    fun offlineQueryLabelsUnreviewedPrototypeMatchesClearly() {
         val reply = SurvivalRepository.answerOfflineQuery(
             query = "severe bleeding",
-            records = draftOnly
+            records = SurvivalSeedData.knowledgeRecords,
+            includePendingReview = true
         )
-        assertTrue(reply.matchedTitles.isEmpty())
+        assertTrue(reply.matchedTitles.contains("Severe Bleeding Control"))
+        assertTrue(reply.answer.contains("PENDING_REVIEW"))
     }
 
     @Test
     fun offlineQueryHandlesUnmatchedInputSafely() {
         val reply = SurvivalRepository.answerOfflineQuery(
             query = "quantum teleportation",
-            records = SurvivalSeedData.knowledgeRecords
+            records = SurvivalSeedData.knowledgeRecords,
+            includePendingReview = true
         )
         assertTrue(reply.matchedTitles.isEmpty())
         assertFalse(reply.answer.isBlank())

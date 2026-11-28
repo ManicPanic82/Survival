@@ -1,9 +1,76 @@
 package com.manicpanic.survival.data
 
 import com.manicpanic.survival.data.knowledge.KnowledgeEntity
+import com.manicpanic.survival.data.knowledge.SourceEntity
 import com.manicpanic.survival.data.preparedness.PreparednessItemEntity
 
 object SurvivalSeedData {
+    val sources: List<SourceEntity> = listOf(
+        SourceEntity(
+            sourceId = "uk-nhs-999",
+            title = "When to call 999",
+            authority = "NHS (England / UK)",
+            url = "https://www.nhs.uk/nhs-services/urgent-and-emergency-care-services/when-to-call-999/",
+            jurisdiction = "UK",
+            licenceNote = "Reference URL recorded; full text requires editorial/licence verification before APPROVED status.",
+            retrievedAtIso = "2026-11-28"
+        ),
+        SourceEntity(
+            sourceId = "uk-brc-bleeding",
+            title = "First aid for someone who is bleeding heavily",
+            authority = "British Red Cross",
+            url = "https://www.redcross.org.uk/first-aid/learn-first-aid/bleeding-heavily",
+            jurisdiction = "UK",
+            licenceNote = "Reference URL recorded; requires clinical & licence review before APPROVED status.",
+            retrievedAtIso = "2026-11-28"
+        ),
+        SourceEntity(
+            sourceId = "uk-nhs-burns",
+            title = "Burns and scalds",
+            authority = "NHS",
+            url = "https://www.nhs.uk/conditions/burns-and-scalds/",
+            jurisdiction = "UK",
+            licenceNote = "Reference URL recorded; requires clinical & licence review before APPROVED status.",
+            retrievedAtIso = "2026-11-28"
+        ),
+        SourceEntity(
+            sourceId = "uk-nhs-hypothermia",
+            title = "Hypothermia",
+            authority = "NHS",
+            url = "https://www.nhs.uk/conditions/hypothermia/",
+            jurisdiction = "UK",
+            licenceNote = "Reference URL recorded; requires clinical & licence review before APPROVED status.",
+            retrievedAtIso = "2026-11-28"
+        ),
+        SourceEntity(
+            sourceId = "uk-nhs-heat",
+            title = "Heat exhaustion and heatstroke",
+            authority = "NHS",
+            url = "https://www.nhs.uk/conditions/heat-exhaustion-heatstroke/",
+            jurisdiction = "UK",
+            licenceNote = "Reference URL recorded; requires clinical & licence review before APPROVED status.",
+            retrievedAtIso = "2026-11-28"
+        ),
+        SourceEntity(
+            sourceId = "uk-gov-prepare",
+            title = "Prepare for emergencies",
+            authority = "UK Government (GOV.UK)",
+            url = "https://prepare.campaign.gov.uk/",
+            jurisdiction = "UK",
+            licenceNote = "Open Government Licence candidate; requires editorial review before APPROVED status.",
+            retrievedAtIso = "2026-11-28"
+        ),
+        SourceEntity(
+            sourceId = "uk-mrew-signal",
+            title = "Mountain safety & distress signalling",
+            authority = "Mountain Rescue England and Wales",
+            url = "https://www.mountain.rescue.org.uk/",
+            jurisdiction = "UK",
+            licenceNote = "Reference URL recorded; requires editorial review before APPROVED status.",
+            retrievedAtIso = "2026-11-28"
+        )
+    )
+
     val knowledgeRecords: List<KnowledgeEntity> = listOf(
         KnowledgeEntity(
             id = "uk-emergency-calls",
@@ -18,10 +85,11 @@ object SurvivalSeedData {
             priority = "CRITICAL",
             jurisdiction = "UK",
             language = "en",
-            sourceId = "uk-gov-999-v1",
-            sourceTitle = "UK Emergency Services & NHS 111 Guidance (Summary)",
-            reviewedAtEpochDay = 20000L,
-            reviewStatus = "APPROVED",
+            sourceId = "uk-nhs-999",
+            sourceTitle = "NHS: When to call 999",
+            sourceUrl = "https://www.nhs.uk/nhs-services/urgent-and-emergency-care-services/when-to-call-999/",
+            reviewedAtEpochDay = null,
+            reviewStatus = "PENDING_REVIEW",
             version = 1
         ),
         KnowledgeEntity(
@@ -37,10 +105,11 @@ object SurvivalSeedData {
             priority = "CRITICAL",
             jurisdiction = "UK",
             language = "en",
-            sourceId = "uk-firstaid-bleeding-v1",
-            sourceTitle = "UK Reviewed First Aid Reference (Bleeding)",
-            reviewedAtEpochDay = 20000L,
-            reviewStatus = "APPROVED",
+            sourceId = "uk-brc-bleeding",
+            sourceTitle = "British Red Cross: Bleeding heavily",
+            sourceUrl = "https://www.redcross.org.uk/first-aid/learn-first-aid/bleeding-heavily",
+            reviewedAtEpochDay = null,
+            reviewStatus = "PENDING_REVIEW",
             version = 1
         ),
         KnowledgeEntity(
@@ -56,10 +125,11 @@ object SurvivalSeedData {
             priority = "URGENT",
             jurisdiction = "UK",
             language = "en",
-            sourceId = "uk-firstaid-burns-v1",
-            sourceTitle = "UK Reviewed First Aid Reference (Burns)",
-            reviewedAtEpochDay = 20000L,
-            reviewStatus = "APPROVED",
+            sourceId = "uk-nhs-burns",
+            sourceTitle = "NHS: Burns and scalds",
+            sourceUrl = "https://www.nhs.uk/conditions/burns-and-scalds/",
+            reviewedAtEpochDay = null,
+            reviewStatus = "PENDING_REVIEW",
             version = 1
         ),
         KnowledgeEntity(
@@ -75,10 +145,11 @@ object SurvivalSeedData {
             priority = "URGENT",
             jurisdiction = "UK",
             language = "en",
-            sourceId = "uk-firstaid-hypothermia-v1",
-            sourceTitle = "UK Reviewed First Aid Reference (Cold Exposure)",
-            reviewedAtEpochDay = 20000L,
-            reviewStatus = "APPROVED",
+            sourceId = "uk-nhs-hypothermia",
+            sourceTitle = "NHS: Hypothermia",
+            sourceUrl = "https://www.nhs.uk/conditions/hypothermia/",
+            reviewedAtEpochDay = null,
+            reviewStatus = "PENDING_REVIEW",
             version = 1
         ),
         KnowledgeEntity(
@@ -94,10 +165,11 @@ object SurvivalSeedData {
             priority = "URGENT",
             jurisdiction = "UK",
             language = "en",
-            sourceId = "uk-firstaid-heat-v1",
-            sourceTitle = "UK Reviewed First Aid Reference (Heat Illness)",
-            reviewedAtEpochDay = 20000L,
-            reviewStatus = "APPROVED",
+            sourceId = "uk-nhs-heat",
+            sourceTitle = "NHS: Heat exhaustion and heatstroke",
+            sourceUrl = "https://www.nhs.uk/conditions/heat-exhaustion-heatstroke/",
+            reviewedAtEpochDay = null,
+            reviewStatus = "PENDING_REVIEW",
             version = 1
         ),
         KnowledgeEntity(
@@ -113,10 +185,11 @@ object SurvivalSeedData {
             priority = "NORMAL",
             jurisdiction = "UK",
             language = "en",
-            sourceId = "uk-water-boil-v1",
-            sourceTitle = "UK Drinking Water Preparedness Guidance (Summary)",
-            reviewedAtEpochDay = 20000L,
-            reviewStatus = "APPROVED",
+            sourceId = "uk-gov-prepare",
+            sourceTitle = "GOV.UK: Prepare for emergencies",
+            sourceUrl = "https://prepare.campaign.gov.uk/",
+            reviewedAtEpochDay = null,
+            reviewStatus = "PENDING_REVIEW",
             version = 1
         ),
         KnowledgeEntity(
@@ -132,10 +205,11 @@ object SurvivalSeedData {
             priority = "NORMAL",
             jurisdiction = "UK",
             language = "en",
-            sourceId = "uk-water-chem-v1",
-            sourceTitle = "UK Emergency Water Disinfection Reference",
-            reviewedAtEpochDay = 20000L,
-            reviewStatus = "APPROVED",
+            sourceId = "uk-gov-prepare",
+            sourceTitle = "GOV.UK: Prepare for emergencies",
+            sourceUrl = "https://prepare.campaign.gov.uk/",
+            reviewedAtEpochDay = null,
+            reviewStatus = "PENDING_REVIEW",
             version = 1
         ),
         KnowledgeEntity(
@@ -151,10 +225,11 @@ object SurvivalSeedData {
             priority = "URGENT",
             jurisdiction = "UK",
             language = "en",
-            sourceId = "uk-shelter-cold-v1",
-            sourceTitle = "UK Power Outage & Cold Shelter Guidance",
-            reviewedAtEpochDay = 20000L,
-            reviewStatus = "APPROVED",
+            sourceId = "uk-gov-prepare",
+            sourceTitle = "GOV.UK: Prepare for emergencies",
+            sourceUrl = "https://prepare.campaign.gov.uk/",
+            reviewedAtEpochDay = null,
+            reviewStatus = "PENDING_REVIEW",
             version = 1
         ),
         KnowledgeEntity(
@@ -170,10 +245,11 @@ object SurvivalSeedData {
             priority = "NORMAL",
             jurisdiction = "UK",
             language = "en",
-            sourceId = "uk-fire-safe-v1",
-            sourceTitle = "UK Outdoor Fire Safety Reference",
-            reviewedAtEpochDay = 20000L,
-            reviewStatus = "APPROVED",
+            sourceId = "uk-gov-prepare",
+            sourceTitle = "GOV.UK: Prepare for emergencies",
+            sourceUrl = "https://prepare.campaign.gov.uk/",
+            reviewedAtEpochDay = null,
+            reviewStatus = "PENDING_REVIEW",
             version = 1
         ),
         KnowledgeEntity(
@@ -189,10 +265,11 @@ object SurvivalSeedData {
             priority = "NORMAL",
             jurisdiction = "UK",
             language = "en",
-            sourceId = "uk-mr-signal-v1",
-            sourceTitle = "UK Mountain Rescue Distress Signalling Reference",
-            reviewedAtEpochDay = 20000L,
-            reviewStatus = "APPROVED",
+            sourceId = "uk-mrew-signal",
+            sourceTitle = "Mountain Rescue England & Wales",
+            sourceUrl = "https://www.mountain.rescue.org.uk/",
+            reviewedAtEpochDay = null,
+            reviewStatus = "PENDING_REVIEW",
             version = 1
         )
     )

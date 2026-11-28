@@ -34,7 +34,7 @@ Committed foundation:
 - Generated and committed Gradle wrapper (`gradlew`, `gradlew.bat`, `gradle-wrapper.jar`).
 - Jetpack Compose application shell with dark tactical theme, edge-to-edge system bars, and six-section navigation.
 - Online/offline connectivity indicator.
-- Room database, FTS4 full-text search, preparedness persistence, and UK-focused initial dataset.
+- Room database with explicit non-destructive migrations (`MIGRATION_1_2`..`MIGRATION_3_4`), `@Fts4` full-text search, source catalogue (`SourceEntity`), preparedness persistence, and UK-focused prototype dataset (`PENDING_REVIEW` until clinically/editorially verified).
 - Unit tests (`AppDestinationTest`, `SurvivalRepositoryTest`) and Compose instrumentation smoke tests (`SurvivalAppSmokeTest`).
 - Windows/PowerShell and emulator/BlueStacks setup instructions.
 
