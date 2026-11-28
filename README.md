@@ -4,19 +4,19 @@ An offline-first Android survival and emergency guidance application for a publi
 
 ## Product direction
 
-Survival AI is designed to help people prepare for, respond to, and recover from emergencies. Its core experience must remain useful without an internet connection.
+Survival AI helps people prepare for, respond to, and recover from emergencies. Its core experience must remain useful without an internet connection.
 
-The application combines three independent layers:
+The product combines three independent layers:
 
-1. **Verified knowledge** — locally available, reviewed guidance with source, jurisdiction, review date, and review status.
-2. **Local AI assistance** — an on-device language model that interprets questions and explains relevant knowledge.
-3. **Safety controls** — risk classification, emergency escalation, and safeguards against unsupported or unsafe advice.
+1. **Verified knowledge:** locally available, reviewed guidance with source, jurisdiction, review date, and review status.
+2. **Local AI assistance:** an on-device language model that interprets questions and explains relevant knowledge.
+3. **Safety controls:** risk classification, emergency escalation, and safeguards against unsupported or unsafe advice.
 
 The AI is an assistant, not an authority on life-critical decisions. Essential emergency guidance must remain available if model inference fails.
 
-## Initial product scope
+## Initial application scope
 
-The initial application has six primary areas:
+Six primary areas:
 
 - Home and offline status
 - Emergency guidance
@@ -31,8 +31,7 @@ The initial content release is English with UK-reviewed material. The architectu
 
 ## Technical direction
 
-- Native Android application
-- Kotlin and Jetpack Compose
+- Native Android, Kotlin, and Jetpack Compose
 - Minimum Android version: Android 10 (API 29)
 - Room / SQLite for local structured data
 - SQLite FTS5 for initial offline full-text search
@@ -41,12 +40,12 @@ The initial content release is English with UK-reviewed material. The architectu
 - Downloadable, versioned model and knowledge packages
 - Core offline functionality must not require an account
 
-Device capability detection must allow the application to degrade gracefully. Lower-end devices must retain access to the knowledge library and emergency tools even when local AI inference is unavailable.
+Device capability detection must allow graceful degradation. Lower-end devices must retain access to the knowledge library and emergency tools even when local AI inference is unavailable.
 
 ## Safety and content requirements
 
 - Life-threatening situations must prioritise contacting the appropriate local emergency service.
-- Emergency numbers must be sourced from verified regional data, never guessed by the model.
+- Emergency numbers must come from verified regional data, never be guessed by the model.
 - Safety-critical medical content requires qualified review.
 - Guidance must identify its source, jurisdiction, review date, and review status.
 - Uncertainty and limitations must be communicated clearly.
@@ -54,7 +53,7 @@ Device capability detection must allow the application to degrade gracefully. Lo
 - A failed update must not destroy the last known-good local package.
 - Emergency guidance must not depend on successful AI inference.
 
-## Repository layout (planned)
+## Planned repository layout
 
 ```text
 /
@@ -72,19 +71,17 @@ Device capability detection must allow the application to degrade gracefully. Lo
 └── docs/
 ```
 
-The planned layout is a target structure, not a claim that these components have already been implemented.
+This is a target structure, not a claim that these components have already been implemented.
 
 ## Development principles
 
-- Preserve the agreed product scope and document material scope changes.
-- Develop on feature branches; keep `main` as the stable baseline.
-- Do not merge or push implementation changes to `main without explicit review and approval.
+- Preserve the agreed product scope; document material scope changes.
+- Develop on feature branches and keep `main` as the stable baseline.
+- Do not merge implementation changes into `main` without explicit review and approval.
 - Prefer small, testable milestones with clear acceptance criteria.
 - Test on physical Android devices across capability tiers.
 - Do not distribute model or knowledge packages until provenance, licensing, integrity, and safety review are addressed.
 
 ## Current status
 
-Repository initialisation only. Product implementation has not yet started.
-
-The next development branch is `feature/android-foundation`.
+Repository initialisation and product specification. Application implementation has not yet started.
