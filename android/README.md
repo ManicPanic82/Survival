@@ -20,13 +20,7 @@ Minimum supported Android version: Android 10 (API 29).
 4. Select the `app` run configuration.
 5. Build the debug APK.
 
-The Gradle wrapper files are not committed in this initial foundation snapshot. Generate them once from the `android` directory using an installed Gradle 8.13 distribution:
-
-```powershell
-gradle wrapper --gradle-version 8.13
-```
-
-This creates the standard wrapper scripts and wrapper JAR. Commit those generated wrapper files with the next Android build-system change. Alternatively, Android Studio can sync using a locally installed compatible Gradle distribution.
+The Gradle wrapper (`gradlew`, `gradlew.bat`, `gradle/wrapper/`) is committed in this repository, so no separate Gradle installation is required.
 
 ## BlueStacks testing
 

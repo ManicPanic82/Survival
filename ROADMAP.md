@@ -27,27 +27,20 @@ Exit criteria:
 
 ## Milestone 2 — Android foundation
 
-**Status:** Initial scaffold committed; build and BlueStacks validation pending.
+**Status:** Completed and validated on Android emulator (`emulator-5554`).
 
 Committed foundation:
-- Gradle/Kotlin Android project targeting API 29+.
-- Jetpack Compose application shell and six-section navigation.
-- Initial design theme and Home dashboard.
+- Gradle/Kotlin Android project targeting API 29+ (`coreKtx = 1.17.0`, `lifecycle = 2.10.0`, AGP `8.13.2`, Gradle `8.13`).
+- Generated and committed Gradle wrapper (`gradlew`, `gradlew.bat`, `gradle-wrapper.jar`).
+- Jetpack Compose application shell with dark tactical theme, edge-to-edge system bars, and six-section navigation.
 - Online/offline connectivity indicator.
-- Room database entity, DAO, and database foundation.
-- Unit tests for section definitions and Compose smoke tests.
-- Windows/PowerShell and BlueStacks setup instructions.
-- Gradle wrapper bootstrap script with SHA-256 verification.
-
-Remaining exit criteria:
-- Generate and commit the Gradle wrapper.
-- Debug APK builds reproducibly.
-- App installs and launches on BlueStacks.
-- Navigation works with network disabled.
-- Automated unit and instrumented smoke tests pass.
-- No model dependency is required to launch.
+- Room database, FTS4 full-text search, preparedness persistence, and UK-focused initial dataset.
+- Unit tests (`AppDestinationTest`, `SurvivalRepositoryTest`) and Compose instrumentation smoke tests (`SurvivalAppSmokeTest`).
+- Windows/PowerShell and emulator/BlueStacks setup instructions.
 
 ## Milestone 3 — Knowledge engine
+
+**Status:** Initial Room + `@Fts4` prototype implemented; package updates and full UK source catalogue pending.
 
 Deliverables:
 - Knowledge schema and source catalogue.
