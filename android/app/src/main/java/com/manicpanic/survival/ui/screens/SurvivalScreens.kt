@@ -159,6 +159,32 @@ fun EmergencyScreen(
             DarkInfoCard(title = title, body = body, badge = "PRIORITY · UK", badgeColor = MaterialTheme.colorScheme.error)
         }
 
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "While waiting for emergency services",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "1. Keep the person calm and reassure them help is on the way.\n2. If trained, control any severe bleeding with firm direct pressure.\n3. Ensure the airway is clear; if unconscious and not breathing, begin CPR if you are trained.\n4. Keep the person warm with a blanket or clothing.\n5. Monitor breathing and pulse continuously.\n6. If the condition worsens (e.g., becomes unresponsive, stops breathing), call 999 again immediately.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
         if (emergencyRecords.isNotEmpty()) {
             item {
                 Text(

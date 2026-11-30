@@ -93,6 +93,26 @@ object SurvivalSeedData {
             version = 1
         ),
         KnowledgeEntity(
+            id = "emergency-waiting-help",
+            category = "Emergency",
+            topic = "Waiting for emergency services",
+            scenario = "Patient waiting for ambulance after calling 999",
+            title = "What to do while waiting for emergency services",
+            summary = "Essential steps to keep the patient stable until help arrives.",
+            content = "1. Keep the person calm and reassure them help is on the way.\n2. If trained, control any severe bleeding with firm direct pressure.\n3. Ensure the airway is clear; if unconscious and not breathing, begin CPR if you are trained.\n4. Keep the person warm with a blanket or clothing.\n5. Monitor breathing and pulse continuously.\n6. If the condition worsens (e.g., becomes unresponsive, stops breathing), call 999 again immediately.",
+            warnings = "These are general guidance steps; always follow local emergency protocols.",
+            escalation = "If the person becomes unresponsive, stops breathing, or condition deteriorates, call 999/112 immediately.",
+            priority = "URGENT",
+            jurisdiction = "UK",
+            language = "en",
+            sourceId = "survival-ai-guidance",
+            sourceTitle = "Survival AI",
+            sourceUrl = "",
+            reviewedAtEpochDay = 21000,
+            reviewStatus = "APPROVED",
+            version = 1
+        ),
+        KnowledgeEntity(
             id = "uk-firstaid-bleeding",
             category = "First Aid",
             topic = "Trauma & Bleeding",
