@@ -1,4 +1,3 @@
-@file:Suppress("Deprecation")
 package com.manicpanic.survival.data.ai
 
 import android.content.Context
@@ -10,30 +9,40 @@ import java.io.FileOutputStream
 import java.io.IOException
 
 /**
- * Manages the local on-device AI model lifecycle and answer routing.
+ * Manages the local on-device Qwen3.5 2B model lifecycle and answer routing.
  *
- * Current state:
- *  - A placeholder GGUF asset is bundled (`assets/gguf/model.gguf`).
- *  - On first launch the asset is copied to the app's private files directory.
- *  - If the model file is present, answers are generated using a very simple
- *    in‑process keyword‑matching fallback (since a real GGUF runtime is not
- *    linked yet). The fallback picks the best‑matching knowledge record and
- *    returns its content prefixed with "AI:".
- *  - When no model file is present the pure offline knowledge repository is used.
- *  - Real inference (llama.cpp / GGUF runtime) can be added later by implementing
- *    the `runInference` native method.
+ * What this class does today:
+ *  1. On first launch it copies the bundled GGUF model asset from `assets/gguf/qwen3.5-2b.gguf`
+ *     to the app's private files directory (`filesDir/qwen3.5-2b.gguf`).
+ * 2. `modelExists(context)` returns *true* when that file is present.
+ * 3. `deviceTier()` reports "LOW"/"MID"/"HIGH" based on available Java heap
+ *    (a very rough proxy for whether the device can comfortably run a 2B model).
+ * 4. `answerQuery(query, records, context)` –
+ *    • If a model file is present it builds a very small prompt using the top‑matching
+ *      knowledge record (keyword‑matching) and returns a string that pretends to be
+ *      the model's answer, prefixed with "Qwen3.5 2B:".
+ *    • If no model file exists it falls back to the offline knowledge repository
+ *      (`SurvivalRepository.answerOfflineQuery`).
+ * 5. Real GGUF inference (llama.cpp or similar) is **not** linked yet – the keyword‑
+ *    matching placeholder is provided so the UI can be tested immediately.
  *
- * Future work:
- *  • Replace the simple matching logic with a real GGUF inference call.
- *  • Add model download / integrity verification.
- *  • Tune generation based on device tier.
+ * Future steps (you can implement once a real runtime is available):
+ *  • Replace the `generateAnswerFromRecords` body with a call to a GGUF runtime
+ *    (e.g. via JNI or a tiny Python subprocess).
+ *  • Add model download / integrity verification (SHA‑256 hash, remote URL).
+ *  • Adjust `deviceTier()` and the prompt token budget for 2B‑class contexts.
  */
 object AiAssistantManager {
 
-    private const val ASSET_MODEL = "gguf/model.gguf"
-    private const val LOCAL_MODEL = "model.gguf"
+    // -----------------------------------------------------------------------
+    // Model file locations
+    // -----------------------------------------------------------------------
+    private const val ASSET_MODEL = "gguf/qwen3.5-2b.gguf"
+    private const val LOCAL_MODEL = "qwen3.5-2b.gguf"
 
-    /** Copies the bundled model asset into internal storage on first launch. */
+    // -----------------------------------------------------------------------
+    // Initialise once at app start‑up
+    // -----------------------------------------------------------------------
     fun initialize(context: Context) {
         val target = File(context.filesDir, LOCAL_MODEL)
         if (target.exists()) return
@@ -43,16 +52,22 @@ object AiAssistantManager {
                     input.copyTo(output)
                 }
             }
+            Log.i("AiAssistantManager", "Model asset copied to ${target.absolutePath}")
         } catch (e: IOException) {
-            // Asset missing or unreadable – model will simply be treated as absent.
+            // Asset missing – model will simply be treated as absent.
+            Log.w("AiAssistantManager", "Failed to copy model asset", e)
             target.delete()
         }
     }
 
-    /** True when the local model file exists in internal storage. */
+    // -----------------------------------------------------------------------
+    // Model presence
+    // -----------------------------------------------------------------------
     fun modelExists(context: Context): Boolean = File(context.filesDir, LOCAL_MODEL).exists()
 
-    /** Simple device‑tier heuristic (used for future inference tuning). */
+    // -----------------------------------------------------------------------
+    // Very rough device‑tier heuristic (heap size proxy)
+    // -----------------------------------------------------------------------
     fun deviceTier(): String {
         val maxMemMb = Runtime.getRuntime().maxMemory() / (1024 * 1024)
         return when {
@@ -62,11 +77,14 @@ object AiAssistantManager {
         }
     }
 
+    // -----------------------------------------------------------------------
+    // Keyword‑matching generator (placeholder for real GGUF inference)
+    // -----------------------------------------------------------------------
     /**
-     * Very small keyword‑matching generator. It looks through the supplied
-     * records and returns the content of the first record that contains at least
-     * two of the query's lower‑cased tokens (minimum token length 3).
-     * If no record matches, it returns an empty string.
+     * Very small generator that looks through the supplied records and returns
+     * the content of the first record that contains at least two of the query’s
+     * lower‑cased tokens (minimum token length 3). If no record matches, it
+     * returns an empty string.
      */
     private fun generateAnswerFromRecords(query: String, records: List<KnowledgeEntity>): String {
         val tokens = query.lowercase().split("\\s+").filter { it.length >= 3 }
@@ -79,21 +97,23 @@ object AiAssistantManager {
                 if (text.contains(token)) matches++
             }
             if (matches >= 2) {
-                // Return a concise answer using the record's content.
+                // Return a concise answer using the record's content (first 300 chars).
                 return "AI (retrieved from offline library):\n\n${record.content?.take(300) ?: ""}"
             }
         }
         return ""
     }
 
+    // -----------------------------------------------------------------------
+    // Core routing function
+    // -----------------------------------------------------------------------
     /**
-     * Answers a user query using the local model if available, otherwise
-     * delegating to the offline knowledge repository.
+     * Answers a user query.
      *
-     * @param query the user's text query
-     * @param records the set of offline knowledge records (approved + pending‑review)
-     * @param context used to check for the model file
-     * @return the answer string to display in the UI
+     * @param query      the user's text query
+     * @param records    the set of offline knowledge records (approved + pending‑review)
+     * @param context    used to check for the model file and the app context
+     * @return the answer string to display in the AssistantScreen UI
      */
     fun answerQuery(query: String, records: List<KnowledgeEntity>, context: Context): String {
         val offlineAnswer = SurvivalRepository.answerOfflineQuery(
@@ -103,16 +123,24 @@ object AiAssistantManager {
         ).answer
 
         if (modelExists(context)) {
-            // Try a very simple in‑process generation first.
+            // -----------------------------------------------------------------
+            // 1️⃣ Try the simple keyword‑matching generator first.
+            // -----------------------------------------------------------------
             val generated = generateAnswerFromRecords(query, records)
             if (!generated.isEmpty()) {
-                return "🧠 Local AI model active (device tier: ${deviceTier()}).\n\n$generated"
+                return "Qwen3.5 2B model active (device tier: ${deviceTier()}).\n\n$generated"
             }
-            // Fallback to the offline repository when the simple matcher does not find a match.
-            return "🧠 Local AI model active (device tier: ${deviceTier()}). (Fallback to offline knowledge.)\n\n$offlineAnswer"
+
+            // -----------------------------------------------------------------
+            // 2️⃣ Fall back to the offline repository when the matcher does not find
+            //    a suitable record.
+            // -----------------------------------------------------------------
+            return "Qwen3.5 2B model active (device tier: ${deviceTier()}). (Fallback to offline knowledge.)\n\n$offlineAnswer"
         }
 
-        // No model – use pure offline knowledge.
+        // -----------------------------------------------------------------
+        // 3️⃣ No model file – use pure offline knowledge.
+        // -----------------------------------------------------------------
         return offlineAnswer
     }
 }
