@@ -60,6 +60,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.manicpanic.survival.data.SurvivalRepository
+import com.manicpanic.survival.data.ai.AiAssistantManager
 import com.manicpanic.survival.data.knowledge.KnowledgeEntity
 import com.manicpanic.survival.data.preparedness.PreparednessItemEntity
 import java.text.SimpleDateFormat
@@ -244,13 +245,13 @@ fun AssistantScreen(records: List<KnowledgeEntity>) {
         val trimmed = rawQuery.trim()
         if (trimmed.isEmpty()) return
         messages.add(ChatMessage(id = nextId++, isUser = true, text = trimmed))
-        val reply = SurvivalRepository.answerOfflineQuery(trimmed, records, includePendingReview = true)
+        // Use local AI manager if a model is available, otherwise fall back to offline knowledge.
+        val answer = AiAssistantManager.answerQuery(trimmed, records)
         messages.add(
             ChatMessage(
                 id = nextId++,
                 isUser = false,
-                text = reply.answer,
-                sources = reply.matchedTitles
+                text = answer
             )
         )
         input = ""
