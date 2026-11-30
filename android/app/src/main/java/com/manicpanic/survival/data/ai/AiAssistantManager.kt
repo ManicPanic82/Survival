@@ -105,6 +105,24 @@ object AiAssistantManager {
     }
 
     // -----------------------------------------------------------------------
+    // Simple mock inference (placeholder for a real GGUF runtime)
+    // -----------------------------------------------------------------------
+    /** Returns a generic answer string based on the user's query. Used when the
+     *  keyword‑matcher finds no suitable record but a model file is present.
+     */
+    private fun mockInference(query: String): String {
+        // Very small set of keyword‑based replies; expand as needed.
+        val lower = query.lowercase()
+        return when {
+            lower.contains("bleed") -> "For severe bleeding, apply firm direct pressure with a clean cloth and call emergency services if the bleeding does not stop."
+            lower.contains("fire") or lower.contains("burn") -> "Cool the burn under running water for at least 10 minutes, cover with a clean dry dressing, and seek medical help."
+            lower.contains("hypothermia") -> "Get the person into a warm environment, remove wet wraps, and give warm sweet drinks if conscious; seek medical attention."
+            lower.contains("water") -> "If someone is struggling in water, call for help, remove them safely, and perform first‑aid breathing if needed."
+            else -> "The local model could not find a specific answer, but the offline knowledge base provides guidance. Please consult the appropriate section."
+        }
+    }
+
+    // -----------------------------------------------------------------------
     // Core routing function
     // -----------------------------------------------------------------------
     /**
@@ -132,10 +150,10 @@ object AiAssistantManager {
             }
 
             // -----------------------------------------------------------------
-            // 2️⃣ Fall back to the offline repository when the matcher does not find
-            //    a suitable record.
+            // 2️⃣ No matching record – fall back to a mock inference string.
             // -----------------------------------------------------------------
-            return "Qwen3.5 2B model active (device tier: ${deviceTier()}). (Fallback to offline knowledge.)\n\n$offlineAnswer"
+            val mocked = mockInference(query)
+            return "Qwen3.5 2B model active (device tier: ${deviceTier()}). (Mock inference.)\n\n$mocked"
         }
 
         // -----------------------------------------------------------------
