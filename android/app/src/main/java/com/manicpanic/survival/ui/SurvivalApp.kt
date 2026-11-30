@@ -67,6 +67,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.manicpanic.survival.data.SurvivalDatabase
 import com.manicpanic.survival.data.SurvivalRepository
+import com.manicpanic.survival.data.ai.AiAssistantManager
 import com.manicpanic.survival.ui.components.ToolkitCard
 import com.manicpanic.survival.ui.screens.AssistantScreen
 import com.manicpanic.survival.ui.screens.EmergencyScreen
@@ -83,8 +84,9 @@ fun SurvivalApp() {
         SurvivalRepository(db.knowledgeDao(), db.preparednessDao())
     }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(repository) {
+    LaunchedEffect(repository, context) {
         repository.ensureSeeded()
+        AiAssistantManager.initialize(context)
     }
 
     val knowledgeRecords by repository.observeDisplayableKnowledge()

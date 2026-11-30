@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import com.manicpanic.survival.data.SurvivalRepository
 import com.manicpanic.survival.data.ai.AiAssistantManager
 import com.manicpanic.survival.data.knowledge.KnowledgeEntity
@@ -226,6 +227,8 @@ private data class ChatMessage(
 
 @Composable
 fun AssistantScreen(records: List<KnowledgeEntity>) {
+    val context = LocalContext.current
+    val aiActive = remember { AiAssistantManager.modelExists(context) }
     var input by remember { mutableStateOf("") }
     var nextId by remember { mutableStateOf(2) }
     val messages = remember {
@@ -246,7 +249,7 @@ fun AssistantScreen(records: List<KnowledgeEntity>) {
         if (trimmed.isEmpty()) return
         messages.add(ChatMessage(id = nextId++, isUser = true, text = trimmed))
         // Use local AI manager if a model is available, otherwise fall back to offline knowledge.
-        val answer = AiAssistantManager.answerQuery(trimmed, records)
+        val answer = AiAssistantManager.answerQuery(trimmed, records, context)
         messages.add(
             ChatMessage(
                 id = nextId++,
@@ -281,6 +284,33 @@ fun AssistantScreen(records: List<KnowledgeEntity>) {
                     text = "Offline Retrieval · ${records.size} UK guides (${records.count { it.reviewStatus == "APPROVED" }} approved)",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        Surface(
+            color = if (aiActive) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 4.dp),
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, if (aiActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(if (aiActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                )
+                Text(
+                    text = if (aiActive) "Local AI: ACTIVE (${AiAssistantManager.deviceTier()} tier)" else "Local AI: OFF – offline knowledge only",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (aiActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
