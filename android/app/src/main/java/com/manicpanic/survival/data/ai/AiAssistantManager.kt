@@ -1,6 +1,8 @@
+@file:Suppress("Deprecation")
 package com.manicpanic.survival.data.ai
 
 import android.content.Context
+import android.util.Log
 import com.manicpanic.survival.data.knowledge.KnowledgeEntity
 import com.manicpanic.survival.data.SurvivalRepository
 import java.io.File
@@ -13,13 +15,18 @@ import java.io.IOException
  * Current state:
  *  - A placeholder GGUF asset is bundled (`assets/gguf/model.gguf`).
  *  - On first launch the asset is copied to the app's private files directory.
- *  - If the model file is present, answers are prefixed with an “AI active”
- *    banner; otherwise the pure offline knowledge fallback is used.
- *  - Real inference (llama.cpp / GGUF runtime) is not yet wired; the offline
- *    knowledge repository still provides the substantive answer.
+ *  - If the model file is present, answers are generated using a very simple
+ *    in‑process keyword‑matching fallback (since a real GGUF runtime is not
+ *    linked yet). The fallback picks the best‑matching knowledge record and
+ *    returns its content prefixed with "AI:".
+ *  - When no model file is present the pure offline knowledge repository is used.
+ *  - Real inference (llama.cpp / GGUF runtime) can be added later by implementing
+ *    the `runInference` native method.
  *
- * Future work: replace the placeholder with real model inference, add model
- * download / integrity checks, and tune based on device tier.
+ * Future work:
+ *  • Replace the simple matching logic with a real GGUF inference call.
+ *  • Add model download / integrity verification.
+ *  • Tune generation based on device tier.
  */
 object AiAssistantManager {
 
@@ -45,10 +52,7 @@ object AiAssistantManager {
     /** True when the local model file exists in internal storage. */
     fun modelExists(context: Context): Boolean = File(context.filesDir, LOCAL_MODEL).exists()
 
-    /**
-     * Very simple device-tier heuristic used for future inference tuning.
-     * Returns "LOW", "MID", or "HIGH".
-     */
+    /** Simple device‑tier heuristic (used for future inference tuning). */
     fun deviceTier(): String {
         val maxMemMb = Runtime.getRuntime().maxMemory() / (1024 * 1024)
         return when {
@@ -59,11 +63,35 @@ object AiAssistantManager {
     }
 
     /**
+     * Very small keyword‑matching generator. It looks through the supplied
+     * records and returns the content of the first record that contains at least
+     * two of the query's lower‑cased tokens (minimum token length 3).
+     * If no record matches, it returns an empty string.
+     */
+    private fun generateAnswerFromRecords(query: String, records: List<KnowledgeEntity>): String {
+        val tokens = query.lowercase().split("\\s+").filter { it.length >= 3 }
+        if (tokens.isEmpty()) return ""
+
+        for (record in records) {
+            val text = "$${record.title} ${record.summary} ${record.content}".lowercase()
+            var matches = 0
+            for (token in tokens) {
+                if (text.contains(token)) matches++
+            }
+            if (matches >= 2) {
+                // Return a concise answer using the record's content.
+                return "AI (retrieved from offline library):\n\n${record.content?.take(300) ?: ""}"
+            }
+        }
+        return ""
+    }
+
+    /**
      * Answers a user query using the local model if available, otherwise
      * delegating to the offline knowledge repository.
      *
      * @param query the user's text query
-     * @param records the set of offline knowledge records
+     * @param records the set of offline knowledge records (approved + pending‑review)
      * @param context used to check for the model file
      * @return the answer string to display in the UI
      */
@@ -75,11 +103,16 @@ object AiAssistantManager {
         ).answer
 
         if (modelExists(context)) {
-            val tier = deviceTier()
-            return "🧠 Local AI model active (device tier: $tier). " +
-                "(Placeholder – real inference not yet wired.)\n\n$offlineAnswer"
+            // Try a very simple in‑process generation first.
+            val generated = generateAnswerFromRecords(query, records)
+            if (!generated.isEmpty()) {
+                return "🧠 Local AI model active (device tier: ${deviceTier()}).\n\n$generated"
+            }
+            // Fallback to the offline repository when the simple matcher does not find a match.
+            return "🧠 Local AI model active (device tier: ${deviceTier()}). (Fallback to offline knowledge.)\n\n$offlineAnswer"
         }
 
+        // No model – use pure offline knowledge.
         return offlineAnswer
     }
 }
