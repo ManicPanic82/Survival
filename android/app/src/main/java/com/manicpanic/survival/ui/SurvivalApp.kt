@@ -89,6 +89,8 @@ fun SurvivalApp() {
 
     val knowledgeRecords by repository.observeDisplayableKnowledge()
         .collectAsStateWithLifecycle(initialValue = emptyList())
+    val approvedKnowledgeRecords by repository.observeApprovedOnlyKnowledge()
+        .collectAsStateWithLifecycle(initialValue = emptyList())
     var knowledgeQuery by remember { mutableStateOf("") }
     val searchedKnowledgeRecords by remember(knowledgeQuery, repository) {
         repository.searchDisplayableKnowledge(knowledgeQuery)
@@ -149,10 +151,10 @@ fun SurvivalApp() {
             when (selectedDestination) {
                 AppDestination.HOME -> HomeScreen(onNavigate = { selectedDestination = it })
                 AppDestination.EMERGENCY -> EmergencyScreen(
-                    records = knowledgeRecords,
+                    records = approvedKnowledgeRecords,
                     onOpenFirstAid = { selectedDestination = AppDestination.FIRST_AID }
                 )
-                AppDestination.ASSISTANT -> AssistantScreen(records = knowledgeRecords)
+                AppDestination.ASSISTANT -> AssistantScreen(records = approvedKnowledgeRecords)
                 AppDestination.KNOWLEDGE -> KnowledgeScreen(
                     records = searchedKnowledgeRecords,
                     allCategories = knowledgeCategories,
@@ -160,7 +162,7 @@ fun SurvivalApp() {
                     onSearchQueryChange = { knowledgeQuery = it }
                 )
                 AppDestination.FIRST_AID -> FirstAidScreen(
-                    records = knowledgeRecords,
+                    records = approvedKnowledgeRecords,
                     onOpenEmergency = { selectedDestination = AppDestination.EMERGENCY }
                 )
                 AppDestination.PREPAREDNESS -> PreparednessScreen(

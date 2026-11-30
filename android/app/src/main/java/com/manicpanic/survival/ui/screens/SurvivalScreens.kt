@@ -62,6 +62,10 @@ import androidx.compose.ui.unit.dp
 import com.manicpanic.survival.data.SurvivalRepository
 import com.manicpanic.survival.data.knowledge.KnowledgeEntity
 import com.manicpanic.survival.data.preparedness.PreparednessItemEntity
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 @Composable
 fun EmergencyScreen(
@@ -247,7 +251,7 @@ fun AssistantScreen(records: List<KnowledgeEntity>) {
                         .background(MaterialTheme.colorScheme.primary)
                 )
                 Text(
-                    text = "Offline Prototype Retrieval · ${records.size} UK guides (pending review)",
+                    text = "Offline Retrieval · ${records.size} UK guides (${records.count { it.reviewStatus == "APPROVED" }} approved)",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -727,11 +731,17 @@ private fun ExpandableKnowledgeCard(
                     )
                 }
                 Spacer(modifier = Modifier.height(8.dp))
-                val statusLabel = if (record.reviewStatus == "APPROVED") "APPROVED" else "PENDING REVIEW · UNVERIFIED"
+                val isApproved = record.reviewStatus == "APPROVED"
+                val statusLabel = if (isApproved) "APPROVED" else "PENDING REVIEW · UNVERIFIED"
+                val reviewDateLabel = record.reviewedAtEpochDay?.let { day ->
+                    SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).apply {
+                        timeZone = TimeZone.getDefault()
+                    }.format(Date(day * 86400000))
+                } ?: "not reviewed"
                 Text(
-                    text = "${record.jurisdiction} · $statusLabel · v${record.version} · ${record.sourceTitle}",
+                    text = "${record.jurisdiction} · $statusLabel · v${record.version} · reviewed $reviewDateLabel · ${record.sourceTitle}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (record.reviewStatus == "APPROVED") {
+                    color = if (isApproved) {
                         MaterialTheme.colorScheme.primary
                     } else {
                         MaterialTheme.colorScheme.tertiary

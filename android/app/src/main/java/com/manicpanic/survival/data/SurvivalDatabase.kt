@@ -9,6 +9,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.manicpanic.survival.data.knowledge.KnowledgeDao
 import com.manicpanic.survival.data.knowledge.KnowledgeEntity
 import com.manicpanic.survival.data.knowledge.KnowledgeFtsEntity
+import com.manicpanic.survival.data.knowledge.KnowledgePackageDao
+import com.manicpanic.survival.data.knowledge.KnowledgePackageEntity
 import com.manicpanic.survival.data.knowledge.SourceEntity
 import com.manicpanic.survival.data.preparedness.PreparednessDao
 import com.manicpanic.survival.data.preparedness.PreparednessItemEntity
@@ -17,14 +19,16 @@ import com.manicpanic.survival.data.preparedness.PreparednessItemEntity
     entities = [
         KnowledgeEntity::class,
         KnowledgeFtsEntity::class,
+        KnowledgePackageEntity::class,
         SourceEntity::class,
         PreparednessItemEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 abstract class SurvivalDatabase : RoomDatabase() {
     abstract fun knowledgeDao(): KnowledgeDao
+    abstract fun knowledgePackageDao(): KnowledgePackageDao
     abstract fun preparednessDao(): PreparednessDao
 
     companion object {
@@ -105,6 +109,45 @@ abstract class SurvivalDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Add packageId column to knowledge_records
+                db.execSQL("ALTER TABLE `knowledge_records` ADD COLUMN `packageId` TEXT")
+
+                // Create knowledge_packages table
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `knowledge_packages` (
+                        `packageId` TEXT NOT NULL,
+                        `contentVersion` TEXT NOT NULL,
+                        `schemaVersion` INTEGER NOT NULL,
+                        `locale` TEXT NOT NULL,
+                        `jurisdiction` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `installedAtEpochDay` INTEGER NOT NULL,
+                        `fileHash` TEXT,
+                        `isLastKnownGood` INTEGER NOT NULL DEFAULT 0,
+                        PRIMARY KEY(`packageId`)
+                    )
+                    """.trimIndent()
+                )
+
+                db.execSQL(
+                    """
+                    CREATE INDEX IF NOT EXISTS `index_knowledge_packages_status`
+                    ON `knowledge_packages` (`status`)
+                    """.trimIndent()
+                )
+
+                db.execSQL(
+                    """
+                    CREATE INDEX IF NOT EXISTS `index_knowledge_records_packageId`
+                    ON `knowledge_records` (`packageId`)
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): SurvivalDatabase {
             return instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
@@ -112,7 +155,7 @@ abstract class SurvivalDatabase : RoomDatabase() {
                     SurvivalDatabase::class.java,
                     "survival.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                     .also { instance = it }
             }

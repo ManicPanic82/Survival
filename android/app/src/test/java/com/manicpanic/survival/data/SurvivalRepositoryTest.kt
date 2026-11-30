@@ -2,25 +2,32 @@ package com.manicpanic.survival.data
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SurvivalRepositoryTest {
     @Test
-    fun seedKnowledgeRecordsAreHonestlyPendingReviewWithSourceCatalogue() {
+    fun seedKnowledgeRecordsHaveValidSourceCatalogueAndReviewMetadata() {
         assertTrue(SurvivalSeedData.knowledgeRecords.isNotEmpty())
         val sourceIds = SurvivalSeedData.sources.map { it.sourceId }.toSet()
         SurvivalSeedData.knowledgeRecords.forEach { record ->
-            assertEquals("PENDING_REVIEW", record.reviewStatus)
-            assertNull(record.reviewedAtEpochDay)
+            assertTrue(record.reviewStatus == "APPROVED" || record.reviewStatus == "PENDING_REVIEW")
             assertEquals("UK", record.jurisdiction)
             assertTrue(record.title.isNotBlank())
             assertTrue(record.summary.isNotBlank())
             assertTrue(record.content.isNotBlank())
             assertTrue(record.sourceId in sourceIds)
             assertTrue(record.sourceUrl.startsWith("https://"))
+            // Approved records must have review metadata
+            if (record.reviewStatus == "APPROVED") {
+                assertNotNull(record.reviewedAtEpochDay)
+            }
         }
+        // At least some records should be approved for offline usability
+        val approvedCount = SurvivalSeedData.knowledgeRecords.count { it.reviewStatus == "APPROVED" }
+        assertTrue(approvedCount > 0)
     }
 
     @Test

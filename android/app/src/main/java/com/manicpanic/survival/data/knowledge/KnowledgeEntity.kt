@@ -10,7 +10,8 @@ import androidx.room.PrimaryKey
         Index(value = ["category"]),
         Index(value = ["jurisdiction", "language"]),
         Index(value = ["reviewStatus"]),
-        Index(value = ["priority"])
+        Index(value = ["priority"]),
+        Index(value = ["packageId"])
     ]
 )
 data class KnowledgeEntity(
@@ -31,5 +32,6 @@ data class KnowledgeEntity(
     val sourceUrl: String,
     val reviewedAtEpochDay: Long?,
     val reviewStatus: String,
-    val version: Int
+    val version: Int,
+    val packageId: String? = null
 )

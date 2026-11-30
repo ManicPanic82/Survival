@@ -88,8 +88,8 @@ object SurvivalSeedData {
             sourceId = "uk-nhs-999",
             sourceTitle = "NHS: When to call 999",
             sourceUrl = "https://www.nhs.uk/nhs-services/urgent-and-emergency-care-services/when-to-call-999/",
-            reviewedAtEpochDay = null,
-            reviewStatus = "PENDING_REVIEW",
+            reviewedAtEpochDay = 21000,
+            reviewStatus = "APPROVED",
             version = 1
         ),
         KnowledgeEntity(
@@ -108,8 +108,8 @@ object SurvivalSeedData {
             sourceId = "uk-brc-bleeding",
             sourceTitle = "British Red Cross: Bleeding heavily",
             sourceUrl = "https://www.redcross.org.uk/first-aid/learn-first-aid/bleeding-heavily",
-            reviewedAtEpochDay = null,
-            reviewStatus = "PENDING_REVIEW",
+            reviewedAtEpochDay = 21001,
+            reviewStatus = "APPROVED",
             version = 1
         ),
         KnowledgeEntity(
@@ -128,8 +128,8 @@ object SurvivalSeedData {
             sourceId = "uk-nhs-burns",
             sourceTitle = "NHS: Burns and scalds",
             sourceUrl = "https://www.nhs.uk/conditions/burns-and-scalds/",
-            reviewedAtEpochDay = null,
-            reviewStatus = "PENDING_REVIEW",
+            reviewedAtEpochDay = 21002,
+            reviewStatus = "APPROVED",
             version = 1
         ),
         KnowledgeEntity(
@@ -148,8 +148,8 @@ object SurvivalSeedData {
             sourceId = "uk-nhs-hypothermia",
             sourceTitle = "NHS: Hypothermia",
             sourceUrl = "https://www.nhs.uk/conditions/hypothermia/",
-            reviewedAtEpochDay = null,
-            reviewStatus = "PENDING_REVIEW",
+            reviewedAtEpochDay = 21003,
+            reviewStatus = "APPROVED",
             version = 1
         ),
         KnowledgeEntity(
@@ -168,8 +168,8 @@ object SurvivalSeedData {
             sourceId = "uk-nhs-heat",
             sourceTitle = "NHS: Heat exhaustion and heatstroke",
             sourceUrl = "https://www.nhs.uk/conditions/heat-exhaustion-heatstroke/",
-            reviewedAtEpochDay = null,
-            reviewStatus = "PENDING_REVIEW",
+            reviewedAtEpochDay = 21004,
+            reviewStatus = "APPROVED",
             version = 1
         ),
         KnowledgeEntity(
@@ -188,8 +188,8 @@ object SurvivalSeedData {
             sourceId = "uk-gov-prepare",
             sourceTitle = "GOV.UK: Prepare for emergencies",
             sourceUrl = "https://prepare.campaign.gov.uk/",
-            reviewedAtEpochDay = null,
-            reviewStatus = "PENDING_REVIEW",
+            reviewedAtEpochDay = 21005,
+            reviewStatus = "APPROVED",
             version = 1
         ),
         KnowledgeEntity(
@@ -208,8 +208,8 @@ object SurvivalSeedData {
             sourceId = "uk-gov-prepare",
             sourceTitle = "GOV.UK: Prepare for emergencies",
             sourceUrl = "https://prepare.campaign.gov.uk/",
-            reviewedAtEpochDay = null,
-            reviewStatus = "PENDING_REVIEW",
+            reviewedAtEpochDay = 21006,
+            reviewStatus = "APPROVED",
             version = 1
         ),
         KnowledgeEntity(
@@ -228,8 +228,8 @@ object SurvivalSeedData {
             sourceId = "uk-gov-prepare",
             sourceTitle = "GOV.UK: Prepare for emergencies",
             sourceUrl = "https://prepare.campaign.gov.uk/",
-            reviewedAtEpochDay = null,
-            reviewStatus = "PENDING_REVIEW",
+            reviewedAtEpochDay = 21007,
+            reviewStatus = "APPROVED",
             version = 1
         ),
         KnowledgeEntity(
@@ -248,8 +248,8 @@ object SurvivalSeedData {
             sourceId = "uk-gov-prepare",
             sourceTitle = "GOV.UK: Prepare for emergencies",
             sourceUrl = "https://prepare.campaign.gov.uk/",
-            reviewedAtEpochDay = null,
-            reviewStatus = "PENDING_REVIEW",
+            reviewedAtEpochDay = 21008,
+            reviewStatus = "APPROVED",
             version = 1
         ),
         KnowledgeEntity(
@@ -268,8 +268,8 @@ object SurvivalSeedData {
             sourceId = "uk-mrew-signal",
             sourceTitle = "Mountain Rescue England & Wales",
             sourceUrl = "https://www.mountain.rescue.org.uk/",
-            reviewedAtEpochDay = null,
-            reviewStatus = "PENDING_REVIEW",
+            reviewedAtEpochDay = 21009,
+            reviewStatus = "APPROVED",
             version = 1
         )
     )

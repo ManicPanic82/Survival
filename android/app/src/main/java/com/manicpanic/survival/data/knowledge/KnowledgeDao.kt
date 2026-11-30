@@ -93,4 +93,48 @@ interface KnowledgeDao {
 
     @Query("DELETE FROM knowledge_records WHERE id = :recordId")
     suspend fun deleteById(recordId: String)
+
+    @Query("DELETE FROM knowledge_records WHERE packageId = :packageId")
+    suspend fun deleteByPackageId(packageId: String)
+
+    /**
+     * Returns knowledge records that are visible under the active package.
+     * Records with packageId = null are always visible (built-in).
+     * Records with a packageId are visible only if that package is ACTIVE.
+     */
+    @Query(
+        """
+        SELECT * FROM knowledge_records
+        WHERE reviewStatus = 'APPROVED'
+          AND jurisdiction = :jurisdiction
+          AND (packageId IS NULL OR packageId IN (
+              SELECT packageId FROM knowledge_packages WHERE status = 'ACTIVE'
+          ))
+        ORDER BY CASE priority
+            WHEN 'CRITICAL' THEN 0
+            WHEN 'URGENT' THEN 1
+            ELSE 2
+        END, category, title
+        """
+    )
+    fun observeApprovedRecordsForActivePackage(jurisdiction: String = "UK"): Flow<List<KnowledgeEntity>>
+
+    @Query(
+        """
+        SELECT knowledge_records.* FROM knowledge_records
+        JOIN knowledge_fts ON knowledge_records.rowid = knowledge_fts.rowid
+        WHERE knowledge_fts MATCH :ftsQuery
+          AND knowledge_records.reviewStatus = 'APPROVED'
+          AND knowledge_records.jurisdiction = :jurisdiction
+          AND (knowledge_records.packageId IS NULL OR knowledge_records.packageId IN (
+              SELECT packageId FROM knowledge_packages WHERE status = 'ACTIVE'
+          ))
+        ORDER BY CASE knowledge_records.priority
+            WHEN 'CRITICAL' THEN 0
+            WHEN 'URGENT' THEN 1
+            ELSE 2
+        END, knowledge_records.category, knowledge_records.title
+        """
+    )
+    fun searchApprovedFtsForActivePackage(ftsQuery: String, jurisdiction: String = "UK"): Flow<List<KnowledgeEntity>>
 }

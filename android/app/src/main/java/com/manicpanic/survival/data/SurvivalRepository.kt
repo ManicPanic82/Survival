@@ -17,14 +17,14 @@ class SurvivalRepository(
     private val preparednessDao: PreparednessDao
 ) {
     fun observeApprovedKnowledge(jurisdiction: String = "UK"): Flow<List<KnowledgeEntity>> =
-        knowledgeDao.observeApprovedRecords(jurisdiction)
+        knowledgeDao.observeApprovedRecordsForActivePackage(jurisdiction)
 
     fun searchApprovedKnowledge(query: String, jurisdiction: String = "UK"): Flow<List<KnowledgeEntity>> {
         val ftsQuery = buildFtsQuery(query)
         return if (ftsQuery == null) {
-            knowledgeDao.observeApprovedRecords(jurisdiction)
+            knowledgeDao.observeApprovedRecordsForActivePackage(jurisdiction)
         } else {
-            knowledgeDao.searchApprovedFts(ftsQuery, jurisdiction)
+            knowledgeDao.searchApprovedFtsForActivePackage(ftsQuery, jurisdiction)
         }
     }
 
@@ -40,8 +40,19 @@ class SurvivalRepository(
         }
     }
 
-    fun observePreparednessItems(): Flow<List<PreparednessItemEntity>> =
-        preparednessDao.observeAll()
+    /**
+     * Returns knowledge records that are APPROVED and visible under the active package,
+     * excluding PENDING_REVIEW, DRAFT, EXPIRED, and WITHDRAWN records.
+     */
+    fun observeApprovedOnlyKnowledge(jurisdiction: String = "UK"): Flow<List<KnowledgeEntity>> =
+        knowledgeDao.observeApprovedRecordsForActivePackage(jurisdiction)
+
+    /**
+     * Returns all records (including PENDING_REVIEW) for prototype/display purposes,
+     * with review status clearly visible in the UI.
+     */
+    fun observeAllDisplayableKnowledge(jurisdiction: String = "UK"): Flow<List<KnowledgeEntity>> =
+        knowledgeDao.observeDisplayableForPrototype(jurisdiction)
 
     suspend fun ensureSeeded() {
         knowledgeDao.insertSources(SurvivalSeedData.sources)
@@ -52,6 +63,9 @@ class SurvivalRepository(
             preparednessDao.insertAll(SurvivalSeedData.preparednessItems)
         }
     }
+
+    fun observePreparednessItems(): Flow<List<PreparednessItemEntity>> =
+        preparednessDao.observeAll()
 
     suspend fun togglePreparednessItem(id: String, checked: Boolean) {
         preparednessDao.setChecked(id, checked)
