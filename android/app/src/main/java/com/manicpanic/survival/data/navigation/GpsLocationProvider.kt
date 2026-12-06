@@ -31,7 +31,9 @@ class GpsLocationProvider(private val context: Context) {
 
     /** True when at least one location provider is enabled. */
     fun isLocationAvailable(): Boolean = locationManager?.let { manager ->
-        manager.allProviders.any { runCatching { manager.isProviderEnabled(it) }.getOrDefault(false) }
+        listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER).any { provider ->
+            runCatching { manager.isProviderEnabled(provider) }.getOrDefault(false)
+        }
     } ?: false
 
     /** Streams location fixes. Call only after [hasPermission] returns true. */
@@ -77,21 +79,21 @@ class GpsLocationProvider(private val context: Context) {
     fun lastKnownFix(): LocationFix? {
         if (!hasPermission()) return null
         val manager = locationManager ?: return null
-        val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
-        for (provider in providers) {
-            val location = try {
-                manager.getLastKnownLocation(provider)
-            } catch (_: SecurityException) {
-                null
+        return listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+            .mapNotNull { provider ->
+                try {
+                    manager.getLastKnownLocation(provider)
+                } catch (_: SecurityException) {
+                    null
+                }
             }
-            if (location != null) return location.toLocationFix()
-        }
-        return null
+            .maxByOrNull { it.time }
+            ?.toLocationFix()
     }
 
     private fun Location.toLocationFix(): LocationFix = LocationFix(
         point = GeoPoint(latitude, longitude, if (hasAltitude()) altitude else null),
-        accuracyMeters = accuracy,
+        accuracyMeters = if (hasAccuracy()) accuracy else Float.MAX_VALUE,
         bearingDegrees = if (hasBearing()) bearing else null,
         speedMetersPerSecond = if (hasSpeed()) speed else null,
         timestampMillis = time
