@@ -24,12 +24,12 @@ object BritishNationalGrid {
     private const val AIRY_A = 6_377_563.396
     private const val AIRY_B = 6_356_256.909
     private const val SCALE_FACTOR = 0.9996012717
+    private const val DEG_TO_RAD = Math.PI / 180.0
+    private const val ARC_SECONDS_TO_RAD = DEG_TO_RAD / 3600.0
     private const val LATITUDE_ORIGIN = 49.0 * DEG_TO_RAD
     private const val LONGITUDE_ORIGIN = -2.0 * DEG_TO_RAD
     private const val FALSE_EASTING = 400_000.0
     private const val FALSE_NORTHING = -100_000.0
-    private const val DEG_TO_RAD = Math.PI / 180.0
-    private const val ARC_SECONDS_TO_RAD = DEG_TO_RAD / 3600.0
 
     /** Returns a formatted grid reference, or null outside the supported GB grid. */
     fun toGridReference(point: GeoPoint, digits: Int = 6): String? {
