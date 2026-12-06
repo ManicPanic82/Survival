@@ -34,7 +34,19 @@ class NavigationTrackStoreTest {
         val restored = NavigationTrackStore(context).activeTrack()
         assertNotNull(restored)
         assertEquals(1, restored!!.points.size)
-        assertTrue(restored.isRecording)
+        assertFalse(restored.isRecording)
+        assertTrue(NavigationTrackStore(context).resume()!!.isRecording)
+    }
+
+    @Test
+    fun unfinishedTrackIsPausedUntilExplicitlyResumed() {
+        store.start()
+        val now = System.currentTimeMillis()
+        store.append(LocationFix(GeoPoint(51.5, -0.1), 5f, timestampMillis = now))
+
+        val restoredStore = NavigationTrackStore(context)
+        assertFalse(restoredStore.activeTrack()!!.isRecording)
+        assertTrue(restoredStore.resume()!!.isRecording)
     }
 
     @Test
