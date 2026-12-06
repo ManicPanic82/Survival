@@ -65,6 +65,7 @@ import com.manicpanic.survival.data.navigation.GeoPoint
 import com.manicpanic.survival.data.navigation.GpsLocationProvider
 import com.manicpanic.survival.data.navigation.NavigationDestination
 import com.manicpanic.survival.data.navigation.NavigationSolution
+import com.manicpanic.survival.data.navigation.NavigationWaypointStore
 import com.manicpanic.survival.ui.components.MapDownloadDialog
 import com.manicpanic.survival.ui.components.OfflineMapView
 import kotlinx.coroutines.Dispatchers
@@ -88,6 +89,7 @@ fun MapNavigationScreen() {
     val compassProvider = remember { CompassProvider(context) }
     val mapRepository = remember { OfflineMapRepository(context) }
     val mapSettings = remember { MapSettings(context) }
+    val waypointStore = remember { NavigationWaypointStore(context) }
     val mapDownloader = remember {
         MapDownloader(mapRepository, HttpTileFetcher(context.applicationContext))
     }
@@ -133,6 +135,8 @@ fun MapNavigationScreen() {
     var mapMenuExpanded by remember { mutableStateOf(false) }
     var showDownloadDialog by remember { mutableStateOf(false) }
     var importMessage by remember { mutableStateOf<String?>(null) }
+    var savedWaypoints by remember { mutableStateOf(waypointStore.list()) }
+    var waypointsMenuExpanded by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         if (maps.none { it.isBundled }) {
@@ -401,6 +405,76 @@ fun MapNavigationScreen() {
                         )
                     }
                 }
+            }
+        }
+
+        // Saved waypoints are stored locally and remain available offline.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(
+                onClick = {
+                    destination?.let { selected ->
+                        val label = if (selected.label == "Map point") {
+                            "Waypoint ${savedWaypoints.size + 1}"
+                        } else {
+                            selected.label
+                        }
+                        val saved = waypointStore.save(selected.copy(label = label))
+                        savedWaypoints = waypointStore.list()
+                        importMessage = if (saved) {
+                            "Saved $label on this device"
+                        } else {
+                            "Waypoint limit reached (${NavigationWaypointStore.MAX_WAYPOINTS})"
+                        }
+                    }
+                },
+                enabled = destination != null
+            ) { Text("Save waypoint") }
+
+            Box {
+                TextButton(
+                    onClick = { waypointsMenuExpanded = true },
+                    enabled = savedWaypoints.isNotEmpty()
+                ) { Text("Saved (${savedWaypoints.size})") }
+                DropdownMenu(
+                    expanded = waypointsMenuExpanded,
+                    onDismissRequest = { waypointsMenuExpanded = false }
+                ) {
+                    savedWaypoints.forEach { waypoint ->
+                        DropdownMenuItem(
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(waypoint.label)
+                                    Text(
+                                        "%.5f, %.5f".format(
+                                            waypoint.point.latitude,
+                                            waypoint.point.longitude
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            },
+                            onClick = {
+                                destination = waypoint
+                                focusOn(waypoint.point)
+                                waypointsMenuExpanded = false
+                            }
+                        )
+                    }
+                }
+            }
+            if (destination != null && savedWaypoints.any { it.id == destination?.id }) {
+                TextButton(
+                    onClick = {
+                        destination?.let { waypointStore.delete(it.id) }
+                        savedWaypoints = waypointStore.list()
+                        importMessage = "Removed saved waypoint"
+                    }
+                ) { Text("Delete saved") }
             }
         }
 
