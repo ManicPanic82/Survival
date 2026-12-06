@@ -37,8 +37,8 @@ object BritishNationalGrid {
             "Grid reference precision must be 2, 4, 6 or 8 digits"
         }
         if (point.latitude !in 49.5..61.5 || point.longitude !in -8.5..2.5) return null
-        // Northern Ireland uses the Irish National Grid, not British National Grid.
-        if (point.latitude in 54.0..55.5 && point.longitude in -8.3..-5.2) return null
+        // Ireland (including Northern Ireland) uses Irish National Grid systems.
+        if (isOnIslandOfIreland(point)) return null
 
         val (easting, northing) = toEastingNorthing(point) ?: return null
         val e100k = floor(easting / 100_000.0).toInt()
@@ -60,6 +60,39 @@ object BritishNationalGrid {
             .toInt().coerceIn(0, scale.toInt() - 1)
             .toString().padStart(digitsPerAxis, '0')
         return "$square $eastDigits $northDigits"
+    }
+
+    private fun isOnIslandOfIreland(point: GeoPoint): Boolean {
+        // Coarse coastline polygon, deliberately kept separate from the BNG maths.
+        val outline = listOf(
+            55.45 to -7.45,
+            55.30 to -6.35,
+            55.15 to -5.95,
+            54.85 to -5.55,
+            54.45 to -5.45,
+            53.95 to -5.95,
+            53.35 to -6.05,
+            52.75 to -6.05,
+            52.10 to -6.20,
+            51.40 to -6.45,
+            51.35 to -10.55,
+            52.35 to -10.55,
+            53.35 to -10.35,
+            54.25 to -9.45,
+            55.00 to -8.35
+        )
+        var inside = false
+        var previous = outline.lastIndex
+        for (current in outline.indices) {
+            val (latA, lonA) = outline[current]
+            val (latB, lonB) = outline[previous]
+            val crosses = (latA > point.latitude) != (latB > point.latitude) &&
+                point.longitude < (lonB - lonA) *
+                (point.latitude - latA) / (latB - latA) + lonA
+            if (crosses) inside = !inside
+            previous = current
+        }
+        return inside
     }
 
     /** Converts to easting/northing metres using the approximate Helmert datum transform. */
