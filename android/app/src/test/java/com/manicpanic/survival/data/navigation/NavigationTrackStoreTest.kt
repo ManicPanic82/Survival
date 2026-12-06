@@ -98,7 +98,7 @@ class NavigationTrackStoreTest {
     fun completedTracksCanBeDeleted() {
         store.start()
         val now = System.currentTimeMillis()
-        store.append(LocationFix(GeoPoint(51.5, -0.1), 5f, timestampMillis = now))
+        store.append(LocationFix(GeoPoint(51.5, -0.1), 5f, timestampMillis = now - 20_000L))
         store.append(LocationFix(GeoPoint(51.5002, -0.1), 5f, timestampMillis = now - 9_000L))
         val completed = store.finish()!!
 
