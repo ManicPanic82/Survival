@@ -202,7 +202,7 @@ fun MapNavigationScreen() {
     val solution = remember(fix, destination) {
         val userPoint = fix?.point
         val target = destination
-        if (userPoint != null && target != null) NavigationSolution.from(target, userPoint) else null
+        if (userPoint != null && target != null && fix?.isUsable == true) NavigationSolution.from(target, userPoint) else null
     }
     val turnLabel = remember(solution, heading) {
         val sol = solution ?: return@remember null
