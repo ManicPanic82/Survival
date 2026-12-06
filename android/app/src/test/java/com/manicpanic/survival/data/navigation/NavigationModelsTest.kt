@@ -45,6 +45,14 @@ class NavigationModelsTest {
     }
 
     @Test
+    fun compassCalibrationTreatsMediumAndHighAsUsable() {
+        assertTrue(CompassHeading(0f, 0f, 0f, accuracy = 2).isCalibrated)
+        assertTrue(CompassHeading(0f, 0f, 0f, accuracy = 3).isCalibrated)
+        assertFalse(CompassHeading(0f, 0f, 0f, accuracy = 1).isCalibrated)
+        assertFalse(CompassHeading(0f, 0f, 0f, accuracy = 0).isCalibrated)
+    }
+
+    @Test
     fun navigationSolutionFromPoints() {
         val destination = NavigationDestination("shelter", "Hill Shelter", GeoPoint(48.8566, 2.3522))
         val solution = NavigationSolution.from(destination, GeoPoint(51.5074, -0.1278))
