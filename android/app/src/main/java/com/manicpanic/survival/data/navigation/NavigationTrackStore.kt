@@ -51,7 +51,7 @@ class NavigationTrackStore(context: Context) {
 
     @Synchronized
     fun activeTrack(): NavigationTrack? =
-        preferences.getString(KEY_ACTIVE, null)?.let(::decodeTrack)?.copy(isRecording = true)
+        preferences.getString(KEY_ACTIVE, null)?.let(::decodeTrack)?.copy(isRecording = false)
 
     @Synchronized
     fun savedTracks(): List<NavigationTrack> {
@@ -64,6 +64,10 @@ class NavigationTrackStore(context: Context) {
         }
     }
 
+    /** Resume a draft left paused after the app was closed or the screen was recreated. */
+    @Synchronized
+    fun resume(): NavigationTrack? = activeTrack()?.copy(isRecording = true)
+
     @Synchronized
     fun start(label: String = "Recorded route"): NavigationTrack {
         val track = NavigationTrack.new(label.trim().take(MAX_LABEL_LENGTH).ifBlank { "Recorded route" })
@@ -74,7 +78,7 @@ class NavigationTrackStore(context: Context) {
     @Synchronized
     fun append(fix: LocationFix): NavigationTrack? {
         if (!fix.isUsable) return activeTrack()
-        val active = activeTrack() ?: return null
+        val active = activeTrack()?.copy(isRecording = true) ?: return null
         val last = active.points.lastOrNull()
         if (last != null) {
             val elapsed = fix.timestampMillis - last.timestampMillis
