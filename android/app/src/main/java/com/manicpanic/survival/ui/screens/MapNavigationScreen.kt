@@ -445,6 +445,19 @@ fun MapNavigationScreen() {
                         }
                     }
                 ) { Text("Stop recording") }
+            } else if (activeTrack != null) {
+                OutlinedButton(
+                    onClick = {
+                        if (fix?.isUsable == true) {
+                            activeTrack = trackStore.resume()
+                            selectedTrack = null
+                            backtracking = false
+                        } else {
+                            importMessage = "A fresh GPS fix with accuracy of 50 m or better is needed to resume recording"
+                        }
+                    },
+                    enabled = permissionGranted
+                ) { Text("Resume route") }
             } else {
                 OutlinedButton(
                     onClick = {
@@ -515,9 +528,13 @@ fun MapNavigationScreen() {
             ) { Text(if (backtracking) "Show forward" else "Backtrack") }
         }
         activeTrack?.let { track ->
+            val trackSummary = if (track.points.size < 2) {
+                "Waiting for GPS samples"
+            } else {
+                "${track.points.size} points · ${GeoMath.formatDistance(track.distanceMeters / 1000.0)}"
+            }
             Text(
-                if (track.points.size < 2) "Recording · waiting for next GPS sample"
-                else "Recording · ${track.points.size} points · ${GeoMath.formatDistance(track.distanceMeters / 1000.0)}",
+                if (track.isRecording) "Recording · $trackSummary" else "Paused route · $trackSummary",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.primary
             )
