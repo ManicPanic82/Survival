@@ -71,6 +71,29 @@ class GeoMathTest {
     }
 
     @Test
+    fun locationFixMustBeRecentAndAccurateForLiveGuidance() {
+        val now = 1_000_000L
+        val fresh = LocationFix(GeoPoint(51.5, -0.1), 8f, timestampMillis = now - 5_000L)
+        val stale = LocationFix(GeoPoint(51.5, -0.1), 8f, timestampMillis = now - 31_000L)
+        val inaccurate = LocationFix(GeoPoint(51.5, -0.1), 80f, timestampMillis = now - 5_000L)
+
+        assertTrue(fresh.isFresh(now))
+        assertTrue(fresh.isUsable)
+        assertTrue(!stale.isFresh(now))
+        assertTrue(!stale.isUsable)
+        assertTrue(!inaccurate.isUsable)
+    }
+
+    @Test
+    fun locationFixWithoutReportedAccuracyIsNotUsable() {
+        val fix = LocationFix(
+            point = GeoPoint(51.5, -0.1),
+            accuracyMeters = Float.MAX_VALUE
+        )
+        assertTrue(!fix.isUsable)
+    }
+
+    @Test
     fun formatDistanceOutput() {
         assertEquals("500 m", GeoMath.formatDistance(0.5))
         assertEquals("1.5 km", GeoMath.formatDistance(1.5))
