@@ -142,6 +142,7 @@ private fun createMapView(
     val mapView = MapView(context)
     mapView.setUseDataConnection(false)
     mapView.setMultiTouchControls(true)
+    mapView.setBuiltInZoomControls(true)
     mapView.setTilesScaledToDpi(true)
 
     val registerReceiver = SimpleRegisterReceiver(context)
