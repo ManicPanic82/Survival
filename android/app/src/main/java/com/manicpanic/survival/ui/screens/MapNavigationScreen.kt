@@ -462,19 +462,20 @@ fun MapNavigationScreen() {
                                 destination = waypoint
                                 focusOn(waypoint.point)
                                 waypointsMenuExpanded = false
+                            },
+                            trailingIcon = {
+                                TextButton(
+                                    onClick = {
+                                        waypointStore.delete(waypoint.id)
+                                        savedWaypoints = waypointStore.list()
+                                        if (destination?.id == waypoint.id) destination = null
+                                        importMessage = "Removed ${waypoint.label}"
+                                    }
+                                ) { Text("Delete") }
                             }
                         )
                     }
                 }
-            }
-            if (destination != null && savedWaypoints.any { it.id == destination?.id }) {
-                TextButton(
-                    onClick = {
-                        destination?.let { waypointStore.delete(it.id) }
-                        savedWaypoints = waypointStore.list()
-                        importMessage = "Removed saved waypoint"
-                    }
-                ) { Text("Delete saved") }
             }
         }
 
