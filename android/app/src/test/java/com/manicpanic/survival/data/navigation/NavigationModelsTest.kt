@@ -38,8 +38,8 @@ class NavigationModelsTest {
 
     @Test
     fun compassHeadingCalibrationState() {
-        val calibrated = CompassHeading(10f, 12f, 2f, accuracy = 1)
-        val uncalibrated = CompassHeading(10f, 12f, 2f, accuracy = 3)
+        val calibrated = CompassHeading(10f, 12f, 2f, accuracy = 3)
+        val uncalibrated = CompassHeading(10f, 12f, 2f, accuracy = 1)
         assertTrue(calibrated.isCalibrated)
         assertFalse(uncalibrated.isCalibrated)
     }
