@@ -438,12 +438,16 @@ fun MapNavigationScreen() {
                 Button(
                     onClick = {
                         scope.launch {
-                            withContext(Dispatchers.IO) { trackStore.finish() }
+                            val finished = withContext(Dispatchers.IO) { trackStore.finish() }
                             activeTrack = null
                             savedTracks = withContext(Dispatchers.IO) { trackStore.savedTracks() }
-                            selectedTrack = savedTracks.lastOrNull()
+                            selectedTrack = finished?.takeIf { it.points.size >= 2 }
                             backtracking = false
-                            importMessage = "Route saved on this device"
+                            importMessage = if (finished != null && finished.points.size >= 2) {
+                                "Route saved on this device"
+                            } else {
+                                "Route was too short to save. Record at least two good GPS points."
+                            }
                         }
                     }
                 ) { Text("Stop recording") }
