@@ -66,6 +66,8 @@ import com.manicpanic.survival.data.navigation.GpsLocationProvider
 import com.manicpanic.survival.data.navigation.NavigationDestination
 import com.manicpanic.survival.data.navigation.NavigationSolution
 import com.manicpanic.survival.data.navigation.NavigationWaypointStore
+import com.manicpanic.survival.data.navigation.NavigationTrack
+import com.manicpanic.survival.data.navigation.NavigationTrackStore
 import com.manicpanic.survival.ui.components.MapDownloadDialog
 import com.manicpanic.survival.ui.components.OfflineMapView
 import kotlinx.coroutines.Dispatchers
@@ -90,6 +92,7 @@ fun MapNavigationScreen() {
     val mapRepository = remember { OfflineMapRepository(context) }
     val mapSettings = remember { MapSettings(context) }
     val waypointStore = remember { NavigationWaypointStore(context) }
+    val trackStore = remember { NavigationTrackStore(context) }
     val mapDownloader = remember {
         MapDownloader(mapRepository, HttpTileFetcher(context.applicationContext))
     }
@@ -137,6 +140,11 @@ fun MapNavigationScreen() {
     var importMessage by remember { mutableStateOf<String?>(null) }
     var savedWaypoints by remember { mutableStateOf(waypointStore.list()) }
     var waypointsMenuExpanded by remember { mutableStateOf(false) }
+    var activeTrack by remember { mutableStateOf(trackStore.activeTrack()) }
+    var savedTracks by remember { mutableStateOf(trackStore.savedTracks()) }
+    var selectedTrack by remember { mutableStateOf<NavigationTrack?>(null) }
+    var tracksMenuExpanded by remember { mutableStateOf(false) }
+    var backtracking by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         if (maps.none { it.isBundled }) {
@@ -200,6 +208,14 @@ fun MapNavigationScreen() {
         if (!didAutoCenter && point != null) {
             didAutoCenter = true
             focusOn(point)
+        }
+    }
+
+    // Persist only usable GPS fixes while recording. The store filters jitter and
+    // enforces a minimum time/distance interval between samples.
+    LaunchedEffect(activeTrack?.isRecording, fix?.timestampMillis) {
+        if (activeTrack?.isRecording == true && fix?.isUsable == true) {
+            activeTrack = withContext(Dispatchers.IO) { trackStore.append(fix) }
         }
     }
 
@@ -273,6 +289,8 @@ fun MapNavigationScreen() {
                     maps = renderMaps,
                     userPoint = fix?.point,
                     destination = destination,
+                    trackPoints = (selectedTrack ?: activeTrack)?.points?.map { it.point } ?: emptyList(),
+                    backtrack = backtracking,
                     focusPoint = focusPoint,
                     focusRequestId = focusRequestId,
                     modifier = Modifier.fillMaxSize(),
@@ -406,6 +424,110 @@ fun MapNavigationScreen() {
                     }
                 }
             }
+        }
+
+        // GPS route recording and reverse breadcrumb navigation.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (activeTrack?.isRecording == true) {
+                Button(
+                    onClick = {
+                        scope.launch {
+                            withContext(Dispatchers.IO) { trackStore.finish() }
+                            activeTrack = null
+                            savedTracks = withContext(Dispatchers.IO) { trackStore.savedTracks() }
+                            selectedTrack = savedTracks.lastOrNull()
+                            backtracking = false
+                            importMessage = "Route saved on this device"
+                        }
+                    }
+                ) { Text("Stop recording") }
+            } else {
+                OutlinedButton(
+                    onClick = {
+                        if (fix?.isUsable == true) {
+                            scope.launch {
+                                activeTrack = withContext(Dispatchers.IO) { trackStore.start() }
+                                selectedTrack = null
+                                backtracking = false
+                            }
+                        } else {
+                            importMessage = "A fresh GPS fix with accuracy of 50 m or better is needed to record"
+                        }
+                    },
+                    enabled = permissionGranted
+                ) { Text("Record route") }
+            }
+
+            Box {
+                TextButton(
+                    onClick = { tracksMenuExpanded = true },
+                    enabled = savedTracks.isNotEmpty()
+                ) { Text("Routes (${savedTracks.size})") }
+                DropdownMenu(
+                    expanded = tracksMenuExpanded,
+                    onDismissRequest = { tracksMenuExpanded = false }
+                ) {
+                    savedTracks.asReversed().forEach { track ->
+                        DropdownMenuItem(
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(track.label)
+                                    Text(
+                                        "${track.points.size} points · ${GeoMath.formatDistance(track.distanceMeters / 1000.0)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            },
+                            onClick = {
+                                selectedTrack = track
+                                backtracking = false
+                                tracksMenuExpanded = false
+                                track.points.firstOrNull()?.point?.let(::focusOn)
+                            },
+                            trailingIcon = {
+                                TextButton(
+                                    onClick = {
+                                        trackStore.delete(track.id)
+                                        savedTracks = trackStore.savedTracks()
+                                        if (selectedTrack?.id == track.id) {
+                                            selectedTrack = null
+                                            backtracking = false
+                                        }
+                                    }
+                                ) { Text("Delete") }
+                            }
+                        )
+                    }
+                }
+            }
+
+            TextButton(
+                onClick = {
+                    backtracking = !backtracking
+                    selectedTrack?.points?.lastOrNull()?.point?.let(::focusOn)
+                },
+                enabled = selectedTrack != null && selectedTrack!!.points.size >= 2
+            ) { Text(if (backtracking) "Show forward" else "Backtrack") }
+        }
+        activeTrack?.let { track ->
+            Text(
+                if (track.points.size < 2) "Recording · waiting for next GPS sample"
+                else "Recording · ${track.points.size} points · ${GeoMath.formatDistance(track.distanceMeters / 1000.0)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+        if (backtracking && selectedTrack != null) {
+            Text(
+                "Backtrack follows the recorded breadcrumb line in reverse. It is not a turn-by-turn route or a safety guarantee.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
 
         // Saved waypoints are stored locally and remain available offline.
