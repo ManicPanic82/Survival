@@ -59,6 +59,7 @@ import com.manicpanic.survival.data.maps.HttpTileFetcher
 import com.manicpanic.survival.data.maps.MapDownloader
 import com.manicpanic.survival.data.maps.MapSettings
 import com.manicpanic.survival.data.maps.OfflineMapRepository
+import com.manicpanic.survival.data.navigation.BritishNationalGrid
 import com.manicpanic.survival.data.navigation.CompassProvider
 import com.manicpanic.survival.data.navigation.GeoMath
 import com.manicpanic.survival.data.navigation.GeoPoint
@@ -657,6 +658,11 @@ fun MapNavigationScreen() {
                         InfoRow("Accuracy", "±%.0f m".format(current.accuracyMeters))
                         InfoRow("Fix age", if (gpsAgeSeconds!! < 60L) "${gpsAgeSeconds}s ago" else "${gpsAgeSeconds / 60L}m ago")
                         InfoRow("Position", "%.5f, %.5f".format(current.point.latitude, current.point.longitude))
+                        InfoRow(
+                            "OS grid reference",
+                            BritishNationalGrid.toGridReference(current.point)
+                                ?: "Outside British National Grid coverage"
+                        )
                     }
                     InfoRow(
                         "Compass",
@@ -713,7 +719,7 @@ fun MapNavigationScreen() {
         }
 
         Text(
-            text = "Location stays on this device. No network or Google Play Services required.",
+            text = "OS grid references are approximate 6-figure conversions. Confirm critical positions against your map. Location stays on this device.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
