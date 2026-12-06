@@ -29,6 +29,16 @@ class BritishNationalGridTest {
     }
 
     @Test
+    fun republicOfIrelandIsNotReportedAsBritishNationalGrid() {
+        assertNull(BritishNationalGrid.toGridReference(GeoPoint(53.3498, -6.2603)))
+    }
+
+    @Test
+    fun westCoastOfScotlandRemainsWithinBritishNationalGridCoverage() {
+        assertTrue(BritishNationalGrid.toGridReference(GeoPoint(55.4, -5.8)) != null)
+    }
+
+    @Test
     fun coordinatesOutsideGreatBritainReturnNoGridReference() {
         assertNull(BritishNationalGrid.toGridReference(GeoPoint(48.8566, 2.3522)))
     }
