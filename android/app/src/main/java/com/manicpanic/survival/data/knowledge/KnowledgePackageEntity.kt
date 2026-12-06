@@ -16,7 +16,9 @@ import androidx.room.PrimaryKey
     indices = [
         Index(value = ["status"]),
         Index(value = ["jurisdiction"]),
-        Index(value = ["contentVersion"])
+        Index(value = ["contentVersion"]),
+        Index(value = ["status", "jurisdiction"]),
+        Index(value = ["installedAtEpochDay"])
     ]
 )
 data class KnowledgePackageEntity(

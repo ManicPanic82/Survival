@@ -6,8 +6,8 @@ import org.junit.Test
 
 class AppDestinationTest {
     @Test
-    fun allSixPrimarySectionsAreDefined() {
-        assertEquals(6, AppDestination.entries.size)
+    fun allPrimarySectionsAreDefined() {
+        assertEquals(7, AppDestination.entries.size)
     }
 
     @Test

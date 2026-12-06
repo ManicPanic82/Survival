@@ -105,9 +105,9 @@ object SurvivalSeedData {
             priority = "URGENT",
             jurisdiction = "UK",
             language = "en",
-            sourceId = "survival-ai-guidance",
-            sourceTitle = "Survival AI",
-            sourceUrl = "",
+            sourceId = "uk-nhs-999",
+            sourceTitle = "NHS: When to call 999",
+            sourceUrl = "https://www.nhs.uk/nhs-services/urgent-and-emergency-care-services/when-to-call-999/",
             reviewedAtEpochDay = 21000,
             reviewStatus = "APPROVED",
             version = 1

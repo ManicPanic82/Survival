@@ -49,9 +49,12 @@ class SurvivalRepositoryTest {
 
     @Test
     fun offlineQueryExcludesPendingReviewWhenStrictApprovedOnly() {
+        val pendingOnly = SurvivalSeedData.knowledgeRecords.map {
+            it.copy(reviewStatus = "PENDING_REVIEW", reviewedAtEpochDay = null)
+        }
         val reply = SurvivalRepository.answerOfflineQuery(
             query = "severe bleeding",
-            records = SurvivalSeedData.knowledgeRecords,
+            records = pendingOnly,
             includePendingReview = false
         )
         assertTrue(reply.matchedTitles.isEmpty())
@@ -74,9 +77,12 @@ class SurvivalRepositoryTest {
 
     @Test
     fun offlineQueryLabelsUnreviewedPrototypeMatchesClearly() {
+        val pendingOnly = SurvivalSeedData.knowledgeRecords.map {
+            it.copy(reviewStatus = "PENDING_REVIEW", reviewedAtEpochDay = null)
+        }
         val reply = SurvivalRepository.answerOfflineQuery(
             query = "severe bleeding",
-            records = SurvivalSeedData.knowledgeRecords,
+            records = pendingOnly,
             includePendingReview = true
         )
         assertTrue(reply.matchedTitles.contains("Severe Bleeding Control"))

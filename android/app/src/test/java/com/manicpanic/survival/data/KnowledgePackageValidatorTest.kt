@@ -83,7 +83,7 @@ class KnowledgePackageValidatorTest {
         val actual = KnowledgePackageValidator.sha256Hex(content)
         // Just verify the hash function produces a 64-char hex string
         assertEquals(64, actual.length)
-        assertTrue(actual.all { it in '0'..'9' or it in 'a'..'f' })
+        assertTrue(actual.all { it in '0'..'9' || it in 'a'..'f' })
     }
 
     @Test

@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "database": {
-    "version": 5,
+    "version": 6,
     "identityHash": "6aaaa0bc03428f8ebef0f248f01c5a7a",
     "entities": [
       {
@@ -155,6 +155,26 @@
             ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_knowledge_records_reviewStatus` ON `${TABLE_NAME}` (`reviewStatus`)"
+          },
+          {
+            "name": "index_knowledge_records_jurisdiction_reviewStatus",
+            "unique": false,
+            "columnNames": [
+              "jurisdiction",
+              "reviewStatus"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_knowledge_records_jurisdiction_reviewStatus` ON `${TABLE_NAME}` (`jurisdiction`, `reviewStatus`)"
+          },
+          {
+            "name": "index_knowledge_records_category_reviewStatus",
+            "unique": false,
+            "columnNames": [
+              "category",
+              "reviewStatus"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_knowledge_records_category_reviewStatus` ON `${TABLE_NAME}` (`category`, `reviewStatus`)"
           },
           {
             "name": "index_knowledge_records_priority",
@@ -336,6 +356,25 @@
             ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_knowledge_packages_contentVersion` ON `${TABLE_NAME}` (`contentVersion`)"
+          },
+          {
+            "name": "index_knowledge_packages_status_jurisdiction",
+            "unique": false,
+            "columnNames": [
+              "status",
+              "jurisdiction"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_knowledge_packages_status_jurisdiction` ON `${TABLE_NAME}` (`status`, `jurisdiction`)"
+          },
+          {
+            "name": "index_knowledge_packages_installedAtEpochDay",
+            "unique": false,
+            "columnNames": [
+              "installedAtEpochDay"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_knowledge_packages_installedAtEpochDay` ON `${TABLE_NAME}` (`installedAtEpochDay`)"
           }
         ]
       },

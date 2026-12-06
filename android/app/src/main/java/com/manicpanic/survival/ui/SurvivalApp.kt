@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material.icons.filled.Warning
+import com.manicpanic.survival.ui.screens.MapNavigationScreen
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -163,6 +164,7 @@ fun SurvivalApp() {
                     searchQuery = knowledgeQuery,
                     onSearchQueryChange = { knowledgeQuery = it }
                 )
+                AppDestination.MAP_NAVIGATION -> MapNavigationScreen()
                 AppDestination.FIRST_AID -> FirstAidScreen(
                     records = approvedKnowledgeRecords,
                     onOpenEmergency = { selectedDestination = AppDestination.EMERGENCY }
@@ -533,6 +535,7 @@ private fun DestinationIcon(destination: AppDestination) {
         AppDestination.KNOWLEDGE -> Icons.Default.Book
         AppDestination.FIRST_AID -> Icons.Default.MedicalServices
         AppDestination.PREPAREDNESS -> Icons.Default.Checklist
+        AppDestination.MAP_NAVIGATION -> Icons.Default.Home
     }
     Icon(imageVector = image, contentDescription = null)
 }

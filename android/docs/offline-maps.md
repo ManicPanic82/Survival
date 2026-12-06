@@ -1,0 +1,67 @@
+# Offline map data
+
+## Built-in world overview
+
+The app ships with `assets/maps/world-overview.mbtiles` (~26 MiB):
+
+- Real worldwide geography rendered from **Natural Earth 50m** data.
+- Zooms **0–7** (country / region scale), including coastlines, country
+  borders, major lakes and rivers, a graticule, country labels and major cities.
+- Natural Earth is **public domain** (https://www.naturalearthdata.com).
+- Regenerate or adjust it with:
+  `python scripts/generate_world_basemap.py --data-dir <natural-earth-shapefiles> --output app/src/main/assets/maps/world-overview.mbtiles --max-zoom 7`
+
+It is an overview basemap for orientation and for underlaying imported
+regional maps. It is **not** a street-level or topographic navigation map.
+
+## Detailed regional maps
+
+Import any standard **MBTiles** archive through
+*Map & Navigation → Set regional map → Import regional map…*. The file is
+copied into app-private storage (`filesDir/maps`) after validation; no broad
+storage permission is used. The selected regional map is remembered across
+restarts (and can be cleared by selecting *World Overview*). When a regional
+map is selected it is drawn above the world overview, so areas outside its
+coverage still show the world map.
+
+Sources of detailed MBTiles you can import:
+
+- Your own offline tile server or a self-hosted OpenStreetMap rendering.
+- **MOBAC** (Mobile Atlas Creator) or similar tools, using a map source whose
+  terms allow offline caching. Choose the *MBTiles* output format, your area,
+  and zooms 12–16 for walking-scale detail.
+- Exported archives from other offline map tools that produce MBTiles.
+
+Respect each tile provider's usage policy and licence. In particular,
+`tile.openstreetmap.org` forbids bulk downloading and offline caching; use
+self-hosted or explicitly offline-permitted sources instead. OpenStreetMap
+data is ODbL and requires attribution; imported archives should carry their
+attribution in the MBTiles `metadata` table, which the app displays.
+
+## Built-in downloader
+
+*Map & Navigation → Set regional map → Download map…* downloads tiles from a
+user-supplied XYZ tile source straight into a standard MBTiles archive:
+
+- Tile URL template, e.g. `https://your-server/{z}/{x}/{y}.png` (`{-y}` for TMS
+  rows is also supported).
+- Centre latitude/longitude, radius in kilometres, and zoom range.
+- Live tile-count estimate, progress bar and cancellation.
+- One download is capped at 50,000 tiles; the resulting archive is validated,
+  stored in app-private storage, and selected as the regional map.
+
+The downloader never contacts a source by itself, and there is no default tile
+server: you must run one or use one whose terms permit offline downloads.
+HTTPS is preferred; cleartext HTTP is allowed so LAN tile servers work.
+
+For development, `scripts/serve_test_tiles.py` serves synthetic tiles, and
+`adb reverse tcp:8765 tcp:8765` exposes it to the app at
+`http://127.0.0.1:8765/{z}/{x}/{y}.png`.
+
+## Limits
+
+- GPS and bearing work without a map; the map is context, not a substitute
+  for a physical map and compass.
+- Straight-line bearing/distance is not a safe route.
+- Coverage is taken from the archive's declared `bounds`; if an archive
+  omits it, the app assumes worldwide coverage.

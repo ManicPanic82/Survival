@@ -11,7 +11,9 @@ import androidx.room.PrimaryKey
         Index(value = ["jurisdiction", "language"]),
         Index(value = ["reviewStatus"]),
         Index(value = ["priority"]),
-        Index(value = ["packageId"])
+        Index(value = ["packageId"]),
+        Index(value = ["jurisdiction", "reviewStatus"]),
+        Index(value = ["category", "reviewStatus"])
     ]
 )
 data class KnowledgeEntity(
@@ -35,3 +37,49 @@ data class KnowledgeEntity(
     val version: Int,
     val packageId: String? = null
 )
+
+/** AI-friendly summary of a knowledge record, for grounded generation. */
+data class AiRecord(
+    /** Stable record identifier. */
+    val recordId: String,
+    /** The user scenario or question this record addresses. */
+    val question: String,
+    /** Source-backed answer content. */
+    val answer: String,
+    /** Source attribution (title or URL). */
+    val source: String,
+    /** Jurisdiction this guidance applies to. */
+    val jurisdiction: String,
+    /** Language of the content. */
+    val language: String,
+    /** Priority level (CRITICAL > URGENT > NORMAL). */
+    val priority: String,
+    /** When to escalate to emergency/professional help. */
+    val escalation: String?,
+    /** Important warnings and limitations. */
+    val warnings: String,
+    /** Review status (only APPROVED records should be used for AI). */
+    val reviewStatus: String,
+    /** Content schema version. */
+    val schemaVersion: Int,
+    /** Content record version. */
+    val contentVersion: Int
+)
+
+/** Convert a KnowledgeEntity into an AiRecord suitable for AI grounding. */
+fun KnowledgeEntity.toAiRecord(): AiRecord {
+    return AiRecord(
+        recordId = id,
+        question = scenario,
+        answer = content,
+        source = sourceTitle ?: sourceUrl ?: "Unknown source",
+        jurisdiction = jurisdiction,
+        language = language,
+        priority = priority,
+        escalation = escalation,
+        warnings = warnings,
+        reviewStatus = reviewStatus,
+        schemaVersion = version,
+        contentVersion = 1
+    )
+}

@@ -23,7 +23,7 @@ import com.manicpanic.survival.data.preparedness.PreparednessItemEntity
         SourceEntity::class,
         PreparednessItemEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 abstract class SurvivalDatabase : RoomDatabase() {
@@ -148,6 +148,21 @@ abstract class SurvivalDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """CREATE INDEX IF NOT EXISTS `index_knowledge_records_jurisdiction_reviewStatus`
+                    ON `knowledge_records` (`jurisdiction`, `reviewStatus`)
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """CREATE INDEX IF NOT EXISTS `index_knowledge_records_category_reviewStatus`
+                    ON `knowledge_records` (`category`, `reviewStatus`)
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): SurvivalDatabase {
             return instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
@@ -155,7 +170,7 @@ abstract class SurvivalDatabase : RoomDatabase() {
                     SurvivalDatabase::class.java,
                     "survival.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                     .build()
                     .also { instance = it }
             }

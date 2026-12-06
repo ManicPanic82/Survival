@@ -13,6 +13,7 @@ import com.manicpanic.survival.data.knowledge.PackageReviewMetadata
 import com.manicpanic.survival.data.knowledge.SourceEntity
 import com.manicpanic.survival.data.preparedness.PreparednessDao
 import com.manicpanic.survival.data.preparedness.PreparednessItemEntity
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -22,7 +23,10 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
+@RunWith(RobolectricTestRunner::class)
 class KnowledgePackageServiceTest {
 
     private lateinit var database: RoomDatabase
@@ -97,12 +101,12 @@ class KnowledgePackageServiceTest {
 
         // Stage
         val stageResult = service.stagePackage(manifest, records, sources)
-        assertTrue(stageResult is com.manicpanic.survival.data.knowledge.PackageResult.Success<*>)
+        assertTrue(stageResult is com.manicpanic.survival.data.knowledge.PackageResult.Success)
 
         // Verify package is STAGED
         val stagedPackage = packageDao.getPackageById("test-pkg-1")
         assertNotNull(stagedPackage)
-        assertEquals("STAGED", stagedPackage.status)
+        assertEquals("STAGED", stagedPackage?.status)
 
         // Verify records are NOT yet visible through approved query (package not active)
         val approvedBeforeActivation = knowledgeDao.observeApprovedRecordsForActivePackage("UK").first()
@@ -110,12 +114,12 @@ class KnowledgePackageServiceTest {
 
         // Activate
         val activateResult = service.activatePackage("test-pkg-1")
-        assertTrue(activateResult is com.manicpanic.survival.data.knowledge.PackageResult.Success<*>)
+        assertTrue(activateResult is com.manicpanic.survival.data.knowledge.PackageResult.Success)
 
         // Verify package is ACTIVE
         val activePackage = packageDao.getPackageById("test-pkg-1")
         assertNotNull(activePackage)
-        assertEquals("ACTIVE", activePackage.status)
+        assertEquals("ACTIVE", activePackage?.status)
 
         // Verify records are now visible
         val approvedAfterActivation = knowledgeDao.observeApprovedRecordsForActivePackage("UK").first()
@@ -203,7 +207,7 @@ class KnowledgePackageServiceTest {
 
         // Rollback pkg-2
         val rollbackResult = service.rollbackPackage("pkg-2")
-        assertTrue(rollbackResult is com.manicpanic.survival.data.knowledge.PackageResult.Success<*>)
+        assertTrue(rollbackResult is com.manicpanic.survival.data.knowledge.PackageResult.Success)
 
         // Verify pkg-1 is active again (last-known-good)
         val activeAfterRollback = packageDao.getActivePackage().first()

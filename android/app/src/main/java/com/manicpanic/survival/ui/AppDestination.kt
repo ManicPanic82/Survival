@@ -6,5 +6,6 @@ enum class AppDestination(val label: String, val description: String) {
     ASSISTANT("AI Assistant", "Ask questions using your offline assistant"),
     KNOWLEDGE("Knowledge", "Browse the offline knowledge library"),
     FIRST_AID("First Aid", "Access reviewed first-aid information"),
-    PREPAREDNESS("Preparedness", "Plans, contacts, supplies and checklists")
+    PREPAREDNESS("Preparedness", "Plans, contacts, supplies and checklists"),
+    MAP_NAVIGATION("Map & Navigation", "Offline map and compass navigation")
 }

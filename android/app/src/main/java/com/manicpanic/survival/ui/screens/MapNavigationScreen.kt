@@ -1,0 +1,559 @@
+package com.manicpanic.survival.ui.screens
+
+import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.manicpanic.survival.data.maps.HttpTileFetcher
+import com.manicpanic.survival.data.maps.MapDownloader
+import com.manicpanic.survival.data.maps.MapSettings
+import com.manicpanic.survival.data.maps.OfflineMapRepository
+import com.manicpanic.survival.data.navigation.CompassProvider
+import com.manicpanic.survival.data.navigation.GeoMath
+import com.manicpanic.survival.data.navigation.GeoPoint
+import com.manicpanic.survival.data.navigation.GpsLocationProvider
+import com.manicpanic.survival.data.navigation.NavigationDestination
+import com.manicpanic.survival.data.navigation.NavigationSolution
+import com.manicpanic.survival.ui.components.MapDownloadDialog
+import com.manicpanic.survival.ui.components.OfflineMapView
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.abs
+
+/**
+ * Single-screen offline navigation workspace.
+ *
+ * Works without GPS permission for map browsing; location, compass and
+ * destination guidance light up as the corresponding hardware and
+ * permissions become available. All processing is on-device.
+ */
+@Composable
+fun MapNavigationScreen() {
+    val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
+    val locationProvider = remember { GpsLocationProvider(context) }
+    val compassProvider = remember { CompassProvider(context) }
+    val mapRepository = remember { OfflineMapRepository(context) }
+    val mapSettings = remember { MapSettings(context) }
+    val mapDownloader = remember {
+        MapDownloader(mapRepository, HttpTileFetcher(context.applicationContext))
+    }
+    val scope = rememberCoroutineScope()
+
+    var permissionGranted by remember { mutableStateOf(locationProvider.hasPermission()) }
+    var permissionDenied by remember { mutableStateOf(false) }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        permissionGranted = results.values.any { it } || locationProvider.hasPermission()
+        permissionDenied = !permissionGranted
+    }
+
+    // Re-check after returning from the system permission dialog or app settings.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                permissionGranted = locationProvider.hasPermission()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val locationFlow = remember(permissionGranted) {
+        if (permissionGranted) locationProvider.observeLocation() else emptyFlow()
+    }
+    val initialFix = remember { locationProvider.lastKnownFix() }
+    val fix by locationFlow.collectAsStateWithLifecycle(initialValue = initialFix)
+
+    val heading by remember {
+        compassProvider.observeHeading {
+            fix?.let { it2 -> CompassProvider.declinationAt(it2.point.latitude, it2.point.longitude) } ?: 0f
+        }
+    }.collectAsStateWithLifecycle(initialValue = null)
+
+    var maps by remember { mutableStateOf(mapRepository.listMaps()) }
+    var selectedMapId by remember { mutableStateOf<String?>(null) }
+    var regionalMapId by remember { mutableStateOf(mapSettings.regionalMapId) }
+    var bootstrapping by remember { mutableStateOf(true) }
+    var mapMenuExpanded by remember { mutableStateOf(false) }
+    var showDownloadDialog by remember { mutableStateOf(false) }
+    var importMessage by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        if (maps.none { it.isBundled }) {
+            withContext(Dispatchers.IO) { runCatching { mapRepository.ensureBundledMaps() } }
+            maps = mapRepository.listMaps()
+        }
+        // Drop a saved regional selection whose file no longer exists.
+        if (regionalMapId != null && maps.none { it.id == regionalMapId && !it.isBundled }) {
+            regionalMapId = null
+            mapSettings.regionalMapId = null
+        }
+        selectedMapId = regionalMapId
+            ?: maps.firstOrNull { it.isBundled }?.id
+            ?: maps.firstOrNull()?.id
+        bootstrapping = false
+    }
+
+    val selectedMap = maps.firstOrNull { it.id == selectedMapId } ?: maps.firstOrNull()
+    val worldMap = maps.firstOrNull { it.isBundled }
+    val regionalMap = maps.firstOrNull { it.id == regionalMapId && !it.isBundled }
+    val renderMaps = buildList {
+        selectedMap?.let { add(it) }
+        worldMap?.takeIf { it.id != selectedMap?.id }?.let { add(it) }
+    }
+    val attribution = renderMaps.mapNotNull { it.attribution }
+        .distinct()
+        .joinToString(" · ")
+        .ifBlank { "© OpenStreetMap contributors" }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            importMessage = "Importing map…"
+            val result = withContext(Dispatchers.IO) { mapRepository.importMap(uri) }
+            result.onSuccess { imported ->
+                maps = mapRepository.listMaps()
+                selectedMapId = imported.id
+                regionalMapId = imported.id
+                mapSettings.regionalMapId = imported.id
+                importMessage = "Imported ${imported.displayName}"
+            }.onFailure { error ->
+                importMessage = "Import failed: ${error.message ?: "unknown error"}"
+            }
+        }
+    }
+
+    var destination by remember { mutableStateOf<NavigationDestination?>(null) }
+    var focusPoint by remember { mutableStateOf<GeoPoint?>(null) }
+    var focusRequestId by remember { mutableIntStateOf(0) }
+    fun focusOn(point: GeoPoint?) {
+        focusPoint = point
+        focusRequestId++
+    }
+
+    // Centre the map on the first real position fix, but only once.
+    var didAutoCenter by remember { mutableStateOf(false) }
+    LaunchedEffect(fix) {
+        val point = fix?.point
+        if (!didAutoCenter && point != null) {
+            didAutoCenter = true
+            focusOn(point)
+        }
+    }
+
+    val solution = remember(fix, destination) {
+        val userPoint = fix?.point
+        val target = destination
+        if (userPoint != null && target != null) NavigationSolution.from(target, userPoint) else null
+    }
+    val turnLabel = remember(solution, heading) {
+        val sol = solution ?: return@remember null
+        val hdg = heading ?: return@remember null
+        val diff = ((sol.bearingDegrees - hdg.trueHeadingDegrees + 540.0) % 360.0) - 180.0
+        when {
+            abs(diff) < 10.0 -> "on bearing"
+            diff > 0.0 -> "turn %.0f° right".format(abs(diff))
+            else -> "turn %.0f° left".format(abs(diff))
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Map & Navigation",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Text(
+                text = if (maps.isNotEmpty()) "MAP ●" else "MAP ○",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        if (!permissionGranted) {
+            PermissionBanner(
+                permanentlyDenied = permissionDenied &&
+                    activity?.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION) == false,
+                onGrant = {
+                    permissionLauncher.launch(
+                        arrayOf(
+                            Manifest.permission.ACCESS_FINE_LOCATION,
+                            Manifest.permission.ACCESS_COARSE_LOCATION
+                        )
+                    )
+                },
+                onOpenSettings = { context.openAppSettings() }
+            )
+        }
+
+        // Offline map panel
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .heightIn(min = 220.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant
+        ) {
+            if (selectedMap != null) {
+                OfflineMapView(
+                    maps = renderMaps,
+                    userPoint = fix?.point,
+                    destination = destination,
+                    focusPoint = focusPoint,
+                    focusRequestId = focusRequestId,
+                    modifier = Modifier.fillMaxSize(),
+                    initialCenter = fix?.point,
+                    attribution = attribution,
+                    onDestinationSelected = { point ->
+                        destination = NavigationDestination(
+                            id = "map-${point.latitude}-${point.longitude}",
+                            label = "Map point",
+                            point = point
+                        )
+                    }
+                )
+            } else {
+                Box(contentAlignment = Alignment.Center) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(24.dp)
+                    ) {
+                        Text(
+                            text = if (bootstrapping) "Preparing offline world map…" else "No offline map installed",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        if (!bootstrapping) {
+                            Text(
+                                text = "Import an MBTiles map file to view it here. Navigation stays fully offline.",
+                                style = MaterialTheme.typography.bodySmall,
+                                textAlign = TextAlign.Center,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Button(onClick = { importLauncher.launch(arrayOf("*/*")) }) {
+                                Text("Import map")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Map controls
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedButton(
+                onClick = {
+                    focusOn(
+                        fix?.point ?: selectedMap?.bounds?.let {
+                            GeoPoint(it.centerLatitude, it.centerLongitude)
+                        }
+                    )
+                }
+            ) { Text("Locate") }
+
+            OutlinedButton(
+                onClick = { destination = null },
+                enabled = destination != null
+            ) { Text("Clear") }
+
+            Box {
+                TextButton(onClick = { mapMenuExpanded = true }) {
+                    Text(regionalMap?.displayName ?: "Set regional map")
+                }
+                DropdownMenu(
+                    expanded = mapMenuExpanded,
+                    onDismissRequest = { mapMenuExpanded = false }
+                ) {
+                    maps.forEach { map ->
+                        val isRegional = !map.isBundled && map.id == regionalMapId
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    (if (isRegional) "✓ " else "") + map.displayName +
+                                        if (map.isBundled) "  (world overview)" else ""
+                                )
+                            },
+                            onClick = {
+                                selectedMapId = map.id
+                                regionalMapId = if (map.isBundled) null else map.id
+                                mapSettings.regionalMapId = regionalMapId
+                                mapMenuExpanded = false
+                            }
+                        )
+                    }
+                    if (maps.isNotEmpty()) HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text("Import regional map…") },
+                        onClick = {
+                            mapMenuExpanded = false
+                            importLauncher.launch(arrayOf("*/*"))
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Download map…") },
+                        onClick = {
+                            mapMenuExpanded = false
+                            showDownloadDialog = true
+                        }
+                    )
+                    val removable = selectedMap?.takeIf { !it.isBundled }
+                    if (removable != null) {
+                        DropdownMenuItem(
+                            text = { Text("Remove ${removable.displayName}") },
+                            onClick = {
+                                mapMenuExpanded = false
+                                destination = null
+                                importMessage = null
+                                selectedMapId = maps.firstOrNull { it.isBundled }?.id
+                                if (regionalMapId == removable.id) {
+                                    regionalMapId = null
+                                    mapSettings.regionalMapId = null
+                                }
+                                scope.launch {
+                                    // Let the map view release its archive handles first.
+                                    withFrameNanos { }
+                                    withFrameNanos { }
+                                    val deleted = withContext(Dispatchers.IO) {
+                                        mapRepository.deleteMap(removable)
+                                    }
+                                    maps = mapRepository.listMaps()
+                                    if (!deleted && maps.any { it.id == removable.id }) {
+                                        importMessage =
+                                            "Could not remove ${removable.displayName}; it is still in use."
+                                    }
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+        }
+
+        // Navigation information panel
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                InfoRow(
+                    "GPS",
+                    fix?.let { current ->
+                        "%.4f, %.4f  ±%.0f m".format(
+                            current.point.latitude, current.point.longitude, current.accuracyMeters
+                        )
+                    } ?: if (permissionGranted) "waiting for fix…" else "location permission required"
+                )
+                InfoRow(
+                    "Compass",
+                    heading?.let {
+                        "%.0f° %s".format(it.trueHeadingDegrees, GeoMath.toCardinal(it.trueHeadingDegrees.toDouble()))
+                    } ?: "unavailable"
+                )
+                InfoRow(
+                    "Declination",
+                    heading?.let { "%+.1f°".format(it.magneticDeclinationDegrees) } ?: "—"
+                )
+                InfoRow(
+                    "Destination",
+                    destination?.let {
+                        "%.4f, %.4f".format(it.point.latitude, it.point.longitude)
+                    } ?: "long-press the map to set"
+                )
+                solution?.let {
+                    InfoRow("Distance", "${it.distanceLabel} straight-line")
+                    InfoRow("Bearing", "%.0f° %s".format(it.bearingDegrees, it.compassPoint))
+                }
+                turnLabel?.let { InfoRow("Turn", it) }
+
+                InfoRow(
+                    "Regional map",
+                    regionalMap?.displayName ?: "not set (world overview)"
+                )
+                if (regionalMap == null) {
+                    Text(
+                        text = "Import or select a regional map for detailed navigation.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                regionalMap?.let { InfoRow("Coverage", it.coverageLabel) }
+                val point = fix?.point
+                if (regionalMap != null && point != null &&
+                    !regionalMap.covers(point.latitude, point.longitude)
+                ) {
+                    Text(
+                        text = "Current position is outside the regional map; world overview is shown.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+                importMessage?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        Text(
+            text = "Location stays on this device. No network or Google Play Services required.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+
+    if (showDownloadDialog) {
+        MapDownloadDialog(
+            downloader = mapDownloader,
+            initialCenter = fix?.point ?: selectedMap?.bounds?.let {
+                GeoPoint(it.centerLatitude, it.centerLongitude)
+            },
+            initialSource = MapDownloader.Source(
+                name = mapSettings.lastMapName,
+                urlTemplate = mapSettings.lastTileUrl,
+                attribution = mapSettings.lastAttribution
+            ),
+            onDismiss = { showDownloadDialog = false },
+            onSourceChanged = { source ->
+                mapSettings.lastMapName = source.name
+                mapSettings.lastTileUrl = source.urlTemplate
+                mapSettings.lastAttribution = source.attribution
+            },
+            onCompleted = { downloaded ->
+                maps = mapRepository.listMaps()
+                selectedMapId = downloaded.id
+                regionalMapId = downloaded.id
+                mapSettings.regionalMapId = downloaded.id
+                importMessage = "Downloaded ${downloaded.displayName}"
+                showDownloadDialog = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun InfoRow(label: String, value: String) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(text = label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(text = value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+@Composable
+private fun PermissionBanner(
+    permanentlyDenied: Boolean,
+    onGrant: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = "Location permission is needed for GPS position, compass declination and bearing.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onGrant) { Text("Grant location access") }
+                if (permanentlyDenied) {
+                    TextButton(onClick = onOpenSettings) { Text("Open settings") }
+                }
+            }
+        }
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+private fun Context.openAppSettings() {
+    val intent = Intent(
+        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+        Uri.fromParts("package", packageName, null)
+    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    startActivity(intent)
+}

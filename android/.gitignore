@@ -9,3 +9,9 @@ captures/
 .externalNativeBuild/
 .cxx/
 .kotlin/
+
+# Local build/test logs and screenshots
+/*.txt
+/*.log
+/*.png
+scripts/__pycache__/
