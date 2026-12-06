@@ -9,6 +9,7 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,11 +41,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -66,6 +71,8 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Single-screen offline navigation workspace.
@@ -403,68 +410,88 @@ fun MapNavigationScreen() {
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
         ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CompassDial(
+                    headingDegrees = heading?.trueHeadingDegrees,
+                    targetBearingDegrees = solution?.bearingDegrees
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    val gpsAgeSeconds = fix?.let {
+                        ((System.currentTimeMillis() - it.timestampMillis).coerceAtLeast(0L) / 1000L)
+                    }
+                    val gpsStatus = when {
+                        !permissionGranted -> "Permission required"
+                        fix == null -> if (locationProvider.isLocationAvailable()) "Waiting for GPS fix" else "Location services off"
+                        gpsAgeSeconds != null && gpsAgeSeconds > 30L -> "Last fix is stale"
+                        fix!!.accuracyMeters > 50f -> "Weak accuracy"
+                        else -> "Position acquired"
+                    }
+                    Text(
+                        gpsStatus,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (gpsStatus == "Position acquired") MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    fix?.let { current ->
+                        InfoRow("Accuracy", "±%.0f m".format(current.accuracyMeters))
+                        InfoRow("Fix age", if (gpsAgeSeconds!! < 60L) "${gpsAgeSeconds}s ago" else "${gpsAgeSeconds / 60L}m ago")
+                        InfoRow("Position", "%.5f, %.5f".format(current.point.latitude, current.point.longitude))
+                    }
+                    InfoRow(
+                        "Compass",
+                        heading?.let {
+                            "%.0f° %s true".format(it.trueHeadingDegrees, GeoMath.toCardinal(it.trueHeadingDegrees.toDouble()))
+                        } ?: if (compassProvider.isCompassAvailable()) "Waiting for sensors" else "No compass sensor"
+                    )
+                    heading?.let { InfoRow("Magnetic", "%.0f°".format(it.magneticHeadingDegrees)) }
+                    heading?.let { InfoRow("Declination", "%+.1f°".format(it.magneticDeclinationDegrees)) }
+                    if (destination == null) {
+                        Text(
+                            "Long-press the map to set a waypoint",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        Text(
+                            destination.label,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        if (solution != null) {
+                            InfoRow("Distance", "${solution.distanceLabel} direct")
+                            InfoRow("Bearing", "%.0f° %s".format(solution.bearingDegrees, solution.compassPoint))
+                        } else {
+                            Text("Waiting for a usable position fix", style = MaterialTheme.typography.bodySmall)
+                        }
+                        turnLabel?.let { InfoRow("Direction", it) }
+                        TextButton(onClick = { destination = null }) { Text("Clear waypoint") }
+                    }
+                }
+            }
             Column(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                InfoRow(
-                    "GPS",
-                    fix?.let { current ->
-                        "%.4f, %.4f  ±%.0f m".format(
-                            current.point.latitude, current.point.longitude, current.accuracyMeters
-                        )
-                    } ?: if (permissionGranted) "waiting for fix…" else "location permission required"
-                )
-                InfoRow(
-                    "Compass",
-                    heading?.let {
-                        "%.0f° %s".format(it.trueHeadingDegrees, GeoMath.toCardinal(it.trueHeadingDegrees.toDouble()))
-                    } ?: "unavailable"
-                )
-                InfoRow(
-                    "Declination",
-                    heading?.let { "%+.1f°".format(it.magneticDeclinationDegrees) } ?: "—"
-                )
-                InfoRow(
-                    "Destination",
-                    destination?.let {
-                        "%.4f, %.4f".format(it.point.latitude, it.point.longitude)
-                    } ?: "long-press the map to set"
-                )
-                solution?.let {
-                    InfoRow("Distance", "${it.distanceLabel} straight-line")
-                    InfoRow("Bearing", "%.0f° %s".format(it.bearingDegrees, it.compassPoint))
-                }
-                turnLabel?.let { InfoRow("Turn", it) }
-
-                InfoRow(
-                    "Regional map",
-                    regionalMap?.displayName ?: "not set (world overview)"
-                )
-                if (regionalMap == null) {
-                    Text(
-                        text = "Import or select a regional map for detailed navigation.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                InfoRow("Regional map", regionalMap?.displayName ?: "Not selected")
                 regionalMap?.let { InfoRow("Coverage", it.coverageLabel) }
                 val point = fix?.point
-                if (regionalMap != null && point != null &&
-                    !regionalMap.covers(point.latitude, point.longitude)
-                ) {
+                if (regionalMap != null && point != null && !regionalMap.covers(point.latitude, point.longitude)) {
                     Text(
-                        text = "Current position is outside the regional map; world overview is shown.",
+                        "Outside regional map coverage. World overview is shown.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
                 }
                 importMessage?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -556,4 +583,63 @@ private fun Context.openAppSettings() {
         Uri.fromParts("package", packageName, null)
     ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     startActivity(intent)
+}
+
+@Composable
+private fun CompassDial(
+    headingDegrees: Float?,
+    targetBearingDegrees: Double?
+) {
+    val ring = MaterialTheme.colorScheme.outline
+    val needle = MaterialTheme.colorScheme.error
+    val target = MaterialTheme.colorScheme.primary
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Box(
+        modifier = Modifier.padding(2.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.padding(4.dp).fillMaxWidth(0.34f).heightIn(min = 116.dp)) {
+            val radius = size.minDimension * 0.46f
+            val centre = Offset(size.width / 2f, size.height / 2f)
+            drawCircle(ring, radius, style = Stroke(width = 2.dp.toPx()))
+            for (tick in 0 until 36) {
+                rotate(tick * 10f - (headingDegrees ?: 0f), pivot = centre) {
+                    val major = tick % 3 == 0
+                    val outer = radius * 0.91f
+                    val inner = radius * if (major) 0.73f else 0.83f
+                    drawLine(
+                        color = if (tick == 0) needle else muted,
+                        start = Offset(centre.x, centre.y - outer),
+                        end = Offset(centre.x, centre.y - inner),
+                        strokeWidth = if (major) 2.dp.toPx() else 1.dp.toPx()
+                    )
+                }
+            }
+            drawLine(
+                color = needle,
+                start = Offset(centre.x, centre.y + radius * 0.12f),
+                end = Offset(centre.x, centre.y - radius * 0.68f),
+                strokeWidth = 4.dp.toPx()
+            )
+            if (headingDegrees != null && targetBearingDegrees != null) {
+                rotate((targetBearingDegrees.toFloat() - headingDegrees), pivot = centre) {
+                    drawLine(
+                        color = target,
+                        start = Offset(centre.x, centre.y + radius * 0.12f),
+                        end = Offset(centre.x, centre.y - radius * 0.88f),
+                        strokeWidth = 3.dp.toPx()
+                    )
+                }
+            }
+            drawCircle(MaterialTheme.colorScheme.onSurface, radius = 4.dp.toPx(), center = centre)
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("N", color = needle, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Text(
+                headingDegrees?.let { "%.0f°".format(it) } ?: "—",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
 }
