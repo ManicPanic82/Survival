@@ -72,7 +72,7 @@ class GeoMathTest {
 
     @Test
     fun locationFixMustBeRecentAndAccurateForLiveGuidance() {
-        val now = 1_000_000L
+        val now = System.currentTimeMillis()
         val fresh = LocationFix(GeoPoint(51.5, -0.1), 8f, timestampMillis = now - 5_000L)
         val stale = LocationFix(GeoPoint(51.5, -0.1), 8f, timestampMillis = now - 31_000L)
         val inaccurate = LocationFix(GeoPoint(51.5, -0.1), 80f, timestampMillis = now - 5_000L)
