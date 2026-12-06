@@ -42,8 +42,8 @@ class NavigationTrackStoreTest {
         store.start()
         val now = System.currentTimeMillis()
         val first = LocationFix(GeoPoint(51.5, -0.1), 5f, timestampMillis = now)
-        val jitter = LocationFix(GeoPoint(51.500001, -0.1), 5f, timestampMillis = now + 1_000L)
-        val inaccurate = LocationFix(GeoPoint(51.51, -0.1), 80f, timestampMillis = now + 20_000L)
+        val jitter = LocationFix(GeoPoint(51.500001, -0.1), 5f, timestampMillis = now - 19_000L)
+        val inaccurate = LocationFix(GeoPoint(51.51, -0.1), 80f, timestampMillis = now - 1_000L)
 
         store.append(first)
         store.append(jitter)
@@ -56,9 +56,9 @@ class NavigationTrackStoreTest {
     fun acceptsASeparatedFixAndCalculatesTrackDistance() {
         store.start()
         val now = System.currentTimeMillis()
-        store.append(LocationFix(GeoPoint(51.5, -0.1), 5f, timestampMillis = now))
+        store.append(LocationFix(GeoPoint(51.5, -0.1), 5f, timestampMillis = now - 20_000L))
         val updated = store.append(
-            LocationFix(GeoPoint(51.5002, -0.1), 5f, timestampMillis = now + 11_000L)
+            LocationFix(GeoPoint(51.5002, -0.1), 5f, timestampMillis = now - 9_000L)
         )
 
         assertEquals(2, updated!!.points.size)
@@ -70,8 +70,8 @@ class NavigationTrackStoreTest {
     fun finishPersistsCompletedTrackAndClearsActiveRecording() {
         store.start("Walk")
         val now = System.currentTimeMillis()
-        store.append(LocationFix(GeoPoint(51.5, -0.1), 5f, timestampMillis = now))
-        store.append(LocationFix(GeoPoint(51.5002, -0.1), 5f, timestampMillis = now + 11_000L))
+        store.append(LocationFix(GeoPoint(51.5, -0.1), 5f, timestampMillis = now - 20_000L))
+        store.append(LocationFix(GeoPoint(51.5002, -0.1), 5f, timestampMillis = now - 9_000L))
 
         val completed = store.finish()
 
