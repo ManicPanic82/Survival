@@ -215,8 +215,9 @@ fun MapNavigationScreen() {
     // Persist only usable GPS fixes while recording. The store filters jitter and
     // enforces a minimum time/distance interval between samples.
     LaunchedEffect(activeTrack?.isRecording, fix?.timestampMillis) {
-        if (activeTrack?.isRecording == true && fix?.isUsable == true) {
-            activeTrack = withContext(Dispatchers.IO) { trackStore.append(fix) }
+        val currentFix = fix
+        if (activeTrack?.isRecording == true && currentFix?.isUsable == true) {
+            activeTrack = withContext(Dispatchers.IO) { trackStore.append(currentFix) }
         }
     }
 
@@ -660,8 +661,12 @@ fun MapNavigationScreen() {
                         InfoRow("Position", "%.5f, %.5f".format(current.point.latitude, current.point.longitude))
                         InfoRow(
                             "OS grid reference",
-                            BritishNationalGrid.toGridReference(current.point)
-                                ?: "Outside British National Grid coverage"
+                            if (!current.isUsable) {
+                                "Waiting for an accurate GPS fix"
+                            } else {
+                                BritishNationalGrid.toGridReference(current.point)
+                                    ?: "Outside British National Grid coverage"
+                            }
                         )
                     }
                     InfoRow(
