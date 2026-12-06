@@ -69,6 +69,12 @@ fun OfflineMapView(
                         OsmGeoPoint(destination.point.latitude, destination.point.longitude)
                 }
 
+                holder.trackStartMarker.setVisible(backtrack && trackPoints.isNotEmpty())
+                if (backtrack && trackPoints.isNotEmpty()) {
+                    val start = trackPoints.first()
+                    holder.trackStartMarker.position = OsmGeoPoint(start.latitude, start.longitude)
+                }
+
                 val visibleTrack = if (backtrack) trackPoints.asReversed() else trackPoints
                 if (visibleTrack.size >= 2) {
                     holder.trackLine.setPoints(
@@ -117,6 +123,7 @@ private class OfflineMapHolder(
     val destinationMarker: Marker,
     val bearingLine: Polyline,
     val trackLine: Polyline,
+    val trackStartMarker: Marker,
     var lastFocusRequestId: Int = Int.MIN_VALUE
 )
 
@@ -201,6 +208,12 @@ private fun createMapView(
         setVisible(false)
         title = "Recorded GPS track"
     }
+    val trackStartMarker = Marker(mapView).apply {
+        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+        setIcon(dot(Color.rgb(0x2E, 0x7D, 0x32), 30))
+        title = "Recorded route start · return point"
+        setVisible(false)
+    }
     val scaleBar = ScaleBarOverlay(mapView).apply {
         setAlignBottom(true)
         setAlignRight(true)
@@ -221,6 +234,7 @@ private fun createMapView(
     })
 
     mapView.overlays.add(trackLine)
+    mapView.overlays.add(trackStartMarker)
     mapView.overlays.add(bearingLine)
     mapView.overlays.add(userMarker)
     mapView.overlays.add(destinationMarker)
@@ -234,7 +248,8 @@ private fun createMapView(
         userMarker = userMarker,
         destinationMarker = destinationMarker,
         bearingLine = bearingLine,
-        trackLine = trackLine
+        trackLine = trackLine,
+        trackStartMarker = trackStartMarker
     )
 }
 
