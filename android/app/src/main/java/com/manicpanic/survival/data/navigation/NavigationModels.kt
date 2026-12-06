@@ -55,7 +55,7 @@ data class CompassHeading(
     val accuracy: Int? = null,
     val timestampMillis: Long = System.currentTimeMillis()
 ) {
-    val isCalibrated: Boolean get() = accuracy == null || accuracy <= SENSOR_STATUS_ACCURACY_MEDIUM
+    val isCalibrated: Boolean get() = accuracy == null || accuracy >= SENSOR_STATUS_ACCURACY_MEDIUM
 
     companion object {
         /** SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM */
