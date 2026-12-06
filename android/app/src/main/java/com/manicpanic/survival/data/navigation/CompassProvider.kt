@@ -41,6 +41,7 @@ class CompassProvider(context: Context) {
         val geomagnetic = FloatArray(3)
         var gravitySet = false
         var geomagneticSet = false
+        var sensorAccuracy: Int? = null
 
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
@@ -75,12 +76,15 @@ class CompassProvider(context: Context) {
                     CompassHeading(
                         magneticHeadingDegrees = magneticNormalized,
                         trueHeadingDegrees = trueNormalized,
-                        magneticDeclinationDegrees = declination
+                        magneticDeclinationDegrees = declination,
+                        accuracy = sensorAccuracy
                     )
                 ).isSuccess
             }
 
-            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
+                sensorAccuracy = accuracy
+            }
         }
 
         val accelRate = manager.getSensorList(Sensor.TYPE_ACCELEROMETER).firstOrNull()?.let {
