@@ -451,6 +451,9 @@ fun MapNavigationScreen() {
                         } ?: if (compassProvider.isCompassAvailable()) "Waiting for sensors" else "No compass sensor"
                     )
                     heading?.let { InfoRow("Magnetic", "%.0f°".format(it.magneticHeadingDegrees)) }
+                    heading?.let {
+                        InfoRow("Calibration", if (it.accuracy == null) "Checking" else if (it.isCalibrated) "Good" else "Move phone in a figure-eight")
+                    }
                     heading?.let { InfoRow("Declination", "%+.1f°".format(it.magneticDeclinationDegrees)) }
                     if (destination == null) {
                         Text(
