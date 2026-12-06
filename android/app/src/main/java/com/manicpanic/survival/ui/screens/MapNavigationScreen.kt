@@ -539,8 +539,14 @@ fun MapNavigationScreen() {
             } else {
                 "${track.points.size} points · ${GeoMath.formatDistance(track.distanceMeters / 1000.0)}"
             }
+            val status = when {
+                track.points.size >= NavigationTrackStore.MAX_POINTS_PER_TRACK ->
+                    "Track point limit reached · stop to save"
+                track.isRecording -> "Recording · $trackSummary"
+                else -> "Paused route · $trackSummary"
+            }
             Text(
-                if (track.isRecording) "Recording · $trackSummary" else "Paused route · $trackSummary",
+                status,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.primary
             )
