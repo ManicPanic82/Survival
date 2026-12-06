@@ -50,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.size
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -71,8 +72,6 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.sin
 
 /**
  * Single-screen offline navigation workspace.
@@ -594,11 +593,12 @@ private fun CompassDial(
     val needle = MaterialTheme.colorScheme.error
     val target = MaterialTheme.colorScheme.primary
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val centreColor = MaterialTheme.colorScheme.onSurface
     Box(
         modifier = Modifier.padding(2.dp),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.padding(4.dp).fillMaxWidth(0.34f).heightIn(min = 116.dp)) {
+        Canvas(modifier = Modifier.size(132.dp).padding(4.dp)) {
             val radius = size.minDimension * 0.46f
             val centre = Offset(size.width / 2f, size.height / 2f)
             drawCircle(ring, radius, style = Stroke(width = 2.dp.toPx()))
@@ -631,9 +631,13 @@ private fun CompassDial(
                     )
                 }
             }
-            drawCircle(MaterialTheme.colorScheme.onSurface, radius = 4.dp.toPx(), center = centre)
+            drawCircle(centreColor, radius = 4.dp.toPx(), center = centre)
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            modifier = Modifier.size(124.dp).padding(vertical = 5.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
             Text("N", color = needle, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             Text(
                 headingDegrees?.let { "%.0f°".format(it) } ?: "—",
