@@ -37,6 +37,8 @@ fun OfflineMapView(
     maps: List<OfflineMapMetadata>,
     userPoint: GeoPoint?,
     destination: NavigationDestination?,
+    trackPoints: List<GeoPoint> = emptyList(),
+    backtrack: Boolean = false,
     focusPoint: GeoPoint?,
     focusRequestId: Int,
     modifier: Modifier = Modifier,
@@ -65,6 +67,16 @@ fun OfflineMapView(
                 if (destination != null) {
                     holder.destinationMarker.position =
                         OsmGeoPoint(destination.point.latitude, destination.point.longitude)
+                }
+
+                val visibleTrack = if (backtrack) trackPoints.asReversed() else trackPoints
+                if (visibleTrack.size >= 2) {
+                    holder.trackLine.setPoints(
+                        visibleTrack.map { OsmGeoPoint(it.latitude, it.longitude) }
+                    )
+                    holder.trackLine.setVisible(true)
+                } else {
+                    holder.trackLine.setVisible(false)
                 }
 
                 if (userPoint != null && destination != null) {
@@ -104,6 +116,7 @@ private class OfflineMapHolder(
     val userMarker: Marker,
     val destinationMarker: Marker,
     val bearingLine: Polyline,
+    val trackLine: Polyline,
     var lastFocusRequestId: Int = Int.MIN_VALUE
 )
 
@@ -181,6 +194,13 @@ private fun createMapView(
         setGeodesic(false)
         setVisible(false)
     }
+    val trackLine = Polyline(mapView).apply {
+        outlinePaint.color = Color.rgb(0x00, 0x78, 0xD4)
+        outlinePaint.strokeWidth = 7f
+        setGeodesic(false)
+        setVisible(false)
+        title = "Recorded GPS track"
+    }
     val scaleBar = ScaleBarOverlay(mapView).apply {
         setAlignBottom(true)
         setAlignRight(true)
@@ -200,6 +220,7 @@ private fun createMapView(
         }
     })
 
+    mapView.overlays.add(trackLine)
     mapView.overlays.add(bearingLine)
     mapView.overlays.add(userMarker)
     mapView.overlays.add(destinationMarker)
@@ -212,7 +233,8 @@ private fun createMapView(
         registerReceiver = registerReceiver,
         userMarker = userMarker,
         destinationMarker = destinationMarker,
-        bearingLine = bearingLine
+        bearingLine = bearingLine,
+        trackLine = trackLine
     )
 }
 
