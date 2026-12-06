@@ -27,11 +27,23 @@ data class LocationFix(
     val speedMetersPerSecond: Float? = null,
     val timestampMillis: Long = System.currentTimeMillis()
 ) {
-    /** True when this fix is accurate enough for navigation. */
-    val isUsable: Boolean get() = accuracyMeters <= MAX_USABLE_ACCURACY_METERS
+    /** Age of this fix, clamped to zero if the device clock moved backwards. */
+    fun ageMillis(nowMillis: Long = System.currentTimeMillis()): Long =
+        (nowMillis - timestampMillis).coerceAtLeast(0L)
+
+    /** A fix older than 30 seconds is retained for display but not trusted for live guidance. */
+    fun isFresh(nowMillis: Long = System.currentTimeMillis()): Boolean =
+        timestampMillis <= nowMillis && ageMillis(nowMillis) <= MAX_FIX_AGE_MILLIS
+
+    /** True only when the fix is both recent and accurate enough for navigation. */
+    val isUsable: Boolean
+        get() = accuracyMeters.isFinite() &&
+            accuracyMeters in 0f..MAX_USABLE_ACCURACY_METERS &&
+            isFresh()
 
     companion object {
         const val MAX_USABLE_ACCURACY_METERS = 50f
+        const val MAX_FIX_AGE_MILLIS = 30_000L
     }
 }
 
