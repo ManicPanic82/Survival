@@ -222,7 +222,7 @@ private fun createMapView(
         setAlignBottom(true)
         setAlignRight(false)
         setOffset(8, 8)
-        setCopyrightNotice(attribution ?: "© OpenStreetMap contributors")
+        setCopyrightNotice(attribution ?: "Map attribution unavailable")
     }
     val events = MapEventsOverlay(object : MapEventsReceiver {
         override fun singleTapConfirmedHelper(p: OsmGeoPoint): Boolean = false
