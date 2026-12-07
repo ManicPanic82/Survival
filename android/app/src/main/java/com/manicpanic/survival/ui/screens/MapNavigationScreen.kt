@@ -180,6 +180,7 @@ fun MapNavigationScreen() {
         }
         .distinct()
         .joinToString(" · ")
+        .ifBlank { "Map attribution unavailable" }
 
     LaunchedEffect(regionalMap?.id, fix?.point?.latitude, fix?.point?.longitude) {
         val map = regionalMap
