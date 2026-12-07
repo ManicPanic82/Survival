@@ -69,6 +69,21 @@ class MbTilesReader private constructor(private val database: SQLiteDatabase) : 
         ).use { it.moveToFirst() }
     }.getOrDefault(false)
 
+    /** True when at least one stored zoom level has a tile for this WGS84 position. */
+    fun hasTileAtCoordinate(latitude: Double, longitude: Double): Boolean {
+        if (!MapTileMath.isValidCoordinate(latitude, longitude) ||
+            latitude !in -MapTileMath.MAX_MERCATOR_LATITUDE..MapTileMath.MAX_MERCATOR_LATITUDE
+        ) return false
+        val lowest = minZoom() ?: return false
+        val highest = maxZoom() ?: return false
+        for (zoom in highest.coerceAtMost(22) downTo lowest.coerceAtLeast(0)) {
+            val x = MapTileMath.longitudeToTileX(longitude, zoom)
+            val y = MapTileMath.latitudeToTileY(latitude, zoom)
+            if (hasTile(zoom, x, y)) return true
+        }
+        return false
+    }
+
     override fun close() = database.close()
 
     private fun scalarInt(sql: String): Int? = runCatching {
