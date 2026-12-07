@@ -63,6 +63,7 @@ import com.manicpanic.survival.data.navigation.BritishNationalGrid
 import com.manicpanic.survival.data.navigation.CompassProvider
 import com.manicpanic.survival.data.navigation.GeoMath
 import com.manicpanic.survival.data.navigation.GeoPoint
+import com.manicpanic.survival.data.navigation.GpxTrackCodec
 import com.manicpanic.survival.data.navigation.GpsLocationProvider
 import com.manicpanic.survival.data.navigation.NavigationDestination
 import com.manicpanic.survival.data.navigation.NavigationSolution
@@ -144,6 +145,7 @@ fun MapNavigationScreen() {
     var activeTrack by remember { mutableStateOf(trackStore.activeTrack()) }
     var savedTracks by remember { mutableStateOf(trackStore.savedTracks()) }
     var selectedTrack by remember { mutableStateOf<NavigationTrack?>(null) }
+    var exportingTrack by remember { mutableStateOf<NavigationTrack?>(null) }
     var tracksMenuExpanded by remember { mutableStateOf(false) }
     var backtracking by remember { mutableStateOf(false) }
 
@@ -200,6 +202,51 @@ fun MapNavigationScreen() {
     fun focusOn(point: GeoPoint?) {
         focusPoint = point
         focusRequestId++
+    }
+
+    val gpxImportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) scope.launch {
+            importMessage = "Importing GPX route…"
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { stream ->
+                        GpxTrackCodec.read(stream, uri.lastPathSegment?.substringAfterLast('/') ?: "Imported route")
+                    } ?: error("Could not open the selected file")
+                }
+            }
+            result.onSuccess { parsed ->
+                val saved = withContext(Dispatchers.IO) { trackStore.importTrack(parsed) }
+                savedTracks = withContext(Dispatchers.IO) { trackStore.savedTracks() }
+                selectedTrack = saved
+                backtracking = false
+                focusOn(saved.points.first().point)
+                importMessage = "Imported GPX route: ${saved.label}"
+            }.onFailure { error ->
+                importMessage = "GPX import failed: ${error.message ?: "invalid file"}"
+            }
+        }
+    }
+
+    val gpxExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/gpx+xml")
+    ) { uri ->
+        val track = exportingTrack
+        if (uri != null && track != null) scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { stream ->
+                        GpxTrackCodec.write(track, stream)
+                    } ?: error("Could not create the selected file")
+                }
+            }
+            importMessage = result.fold(
+                onSuccess = { "Exported GPX route: ${track.label}" },
+                onFailure = { "GPX export failed: ${it.message ?: "could not write file"}" }
+            )
+        }
+        exportingTrack = null
     }
 
     // Centre the map on the first real position fix, but only once.
@@ -557,6 +604,27 @@ fun MapNavigationScreen() {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(
+                onClick = { gpxImportLauncher.launch(arrayOf("application/gpx+xml", "application/gpx", "application/xml", "text/xml", "*/*")) }
+            ) { Text("Import GPX") }
+            OutlinedButton(
+                onClick = {
+                    val track = selectedTrack
+                    if (track != null) {
+                        exportingTrack = track
+                        val safeName = track.label.replace(Regex("[^A-Za-z0-9._-]"), "_").take(48)
+                        gpxExportLauncher.launch("${safeName.ifBlank { "survival-route" }}.gpx")
+                    }
+                },
+                enabled = selectedTrack?.points?.size?.let { it >= 2 } == true
+            ) { Text("Export selected GPX") }
         }
 
         // Saved waypoints are stored locally and remain available offline.
