@@ -78,7 +78,8 @@ class MapDownloader(
     data class Source(
         val name: String,
         val urlTemplate: String,
-        val attribution: String = ""
+        val attribution: String = "",
+        val offlineUseConfirmed: Boolean = false
     )
 
     data class Request(
@@ -91,6 +92,7 @@ class MapDownloader(
             require(minZoom in 0..MAX_ZOOM) { "minZoom out of range" }
             require(maxZoom in minZoom..MAX_ZOOM) { "maxZoom out of range" }
             require(TilePlan.isValidTemplate(source.urlTemplate)) { "invalid tile URL template" }
+            validateSource(source)
         }
     }
 
@@ -168,13 +170,26 @@ class MapDownloader(
                 }
             }
 
+            if (failed > 0) {
+                database.endTransaction()
+                database.close()
+                database = null
+                emit(
+                    Event.Failed(
+                        "Download incomplete: $failed of $total tiles failed. " +
+                            "No partial map was saved. Retry with a reliable connection."
+                    )
+                )
+                return@flow
+            }
+
             database.setTransactionSuccessful()
             database.endTransaction()
             database.close()
             database = null
 
-            if (completed == 0) {
-                emit(Event.Failed("No tiles could be downloaded. Check the URL template and network."))
+            if (completed != total) {
+                emit(Event.Failed("Tile count mismatch. No map was saved."))
                 return@flow
             }
 
@@ -195,9 +210,33 @@ class MapDownloader(
 
     companion object {
         const val MAX_ZOOM = 22
-
-        /** Upper bound for one download (~50k tiles). */
         const val MAX_TILES = 50_000L
         private const val PROGRESS_INTERVAL = 25
+
+        fun isValidSource(source: Source): Boolean = runCatching {
+            validateSource(source)
+        }.isSuccess
+
+        private fun validateSource(source: Source) {
+            require(source.offlineUseConfirmed) {
+                "Confirm that the tile provider permits offline downloads"
+            }
+            require(source.attribution.isNotBlank()) { "Map attribution is required" }
+            val expanded = source.urlTemplate
+                .replace("{z}", "0", ignoreCase = true)
+                .replace("{x}", "0", ignoreCase = true)
+                .replace("{-y}", "0", ignoreCase = true)
+                .replace("{y}", "0", ignoreCase = true)
+            val url = URL(expanded)
+            require(url.protocol.equals("https", ignoreCase = true)) {
+                "Tile sources must use HTTPS"
+            }
+            val host = url.host.lowercase()
+            require(host != "tile.openstreetmap.org" &&
+                !host.endsWith(".tile.openstreetmap.org")
+            ) {
+                "The public OpenStreetMap tile service does not permit bulk offline downloads"
+            }
+        }
     }
 }
