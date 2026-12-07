@@ -26,7 +26,7 @@ class OfflineMapRepository(private val context: Context) {
         return result
     }
 
-    /** Files suitable for osmdroid's offline tile provider. */
+    /** Files suitable for MapLibre's local MBTiles tile sources. */
     fun archiveFiles(): List<File> = listMaps().map { it.file }
 
     /**
