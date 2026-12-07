@@ -47,12 +47,18 @@ user-supplied XYZ tile source straight into a standard MBTiles archive:
   rows is also supported).
 - Centre latitude/longitude, radius in kilometres, and zoom range.
 - Live tile-count estimate, progress bar and cancellation.
-- One download is capped at 50,000 tiles; the resulting archive is validated,
-  stored in app-private storage, and selected as the regional map.
+- One download is capped at 50,000 tiles.
+- The user must confirm that the provider permits offline use, and provide
+  attribution that is stored in MBTiles metadata and shown on the map.
+- The public `tile.openstreetmap.org` host is blocked by the downloader.
+- Downloads are all-or-nothing: if any requested tile fails, the temporary
+  archive is discarded instead of registering an incomplete map.
+- Successful archives are validated, stored in app-private storage, and
+  selected as the regional map.
 
 The downloader never contacts a source by itself, and there is no default tile
 server: you must run one or use one whose terms permit offline downloads.
-HTTPS is preferred; cleartext HTTP is allowed so LAN tile servers work.
+HTTPS is required for external tile sources. Cleartext HTTP is allowed only for loopback development servers such as `127.0.0.1` and `localhost`.
 
 For development, `scripts/serve_test_tiles.py` serves synthetic tiles, and
 `adb reverse tcp:8765 tcp:8765` exposes it to the app at
@@ -63,5 +69,9 @@ For development, `scripts/serve_test_tiles.py` serves synthetic tiles, and
 - GPS and bearing work without a map; the map is context, not a substitute
   for a physical map and compass.
 - Straight-line bearing/distance is not a safe route.
-- Coverage is taken from the archive's declared `bounds`; if an archive
-  omits it, the app assumes worldwide coverage.
+- The map catalogue displays declared `bounds`, but the live GPS coverage warning
+  also checks whether the archive actually contains a tile for the current
+  coordinate at any stored zoom level. This does not guarantee every zoom level
+  is populated.
+- Imported archives without attribution remain usable, but the map displays an
+  attribution warning. Confirm their licence and attribution before use.
