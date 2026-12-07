@@ -44,7 +44,8 @@ attribution in the MBTiles `metadata` table, which the app displays.
 user-supplied XYZ tile source straight into a standard MBTiles archive:
 
 - Tile URL template, e.g. `https://your-server/{z}/{x}/{y}.png` (`{-y}` for TMS
-  rows is also supported).
+  rows is also supported). PNG and JPEG raster tiles are supported; mixed
+  formats in one archive are rejected.
 - Centre latitude/longitude, radius in kilometres, and zoom range.
 - Live tile-count estimate, progress bar and cancellation.
 - One download is capped at 50,000 tiles.
@@ -53,8 +54,8 @@ user-supplied XYZ tile source straight into a standard MBTiles archive:
 - The public `tile.openstreetmap.org` host is blocked by the downloader.
 - Downloads are all-or-nothing: if any requested tile fails, the temporary
   archive is discarded instead of registering an incomplete map.
-- Successful archives are validated, stored in app-private storage, and
-  selected as the regional map.
+- Each tile is capped at 2 MiB. Successful archives are validated, stored in
+  app-private storage, and selected as the regional map.
 
 The downloader never contacts a source by itself, and there is no default tile
 server: you must run one or use one whose terms permit offline downloads.
