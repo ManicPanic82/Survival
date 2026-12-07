@@ -5,8 +5,11 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -180,6 +183,21 @@ private class MapLibreMapHolder(
                         )
                     }
                 }
+                val zoomControls = MapZoomControls(mapView.context) { zoomIn ->
+                    loadedMap.animateCamera(
+                        if (zoomIn) CameraUpdateFactory.zoomIn() else CameraUpdateFactory.zoomOut()
+                    )
+                }
+                mapView.addView(
+                    zoomControls,
+                    FrameLayout.LayoutParams(
+                        (44 * density).toInt(),
+                        (88 * density).toInt(),
+                        Gravity.END or Gravity.CENTER_VERTICAL
+                    ).apply {
+                        rightMargin = (8 * density).toInt()
+                    }
+                )
                 loadedMap.moveCamera(
                     CameraUpdateFactory.newCameraPosition(
                         CameraPosition.Builder()
@@ -392,6 +410,47 @@ private class MapLibreMapHolder(
 }
 
  
+
+/** Accessible plus/minus controls for map zoom. */
+private class MapZoomControls(
+    context: Context,
+    onZoom: (zoomIn: Boolean) -> Unit
+) : LinearLayout(context) {
+    init {
+        orientation = VERTICAL
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 8f * resources.displayMetrics.density
+            setColor(Color.WHITE)
+            setStroke((1f * resources.displayMetrics.density).toInt(), 0xFFB0B0B0.toInt())
+        }
+        elevation = 3f * resources.displayMetrics.density
+
+        addView(zoomButton("+", "Zoom in") { onZoom(true) })
+        addView(zoomButton("−", "Zoom out") { onZoom(false) })
+    }
+
+    private fun zoomButton(
+        label: String,
+        description: String,
+        action: () -> Unit
+    ) = TextView(context).apply {
+        text = label
+        contentDescription = description
+        textSize = 24f
+        setTextColor(Color.DKGRAY)
+        gravity = Gravity.CENTER
+        isClickable = true
+        isFocusable = true
+        setOnClickListener { action() }
+        layoutParams = LayoutParams(
+            LayoutParams.MATCH_PARENT,
+            (44 * resources.displayMetrics.density).toInt()
+        )
+    }
+}
+
+
 /** A compact metric scale bar updated whenever the map camera becomes idle. */
 private class MapScaleBarView(context: Context) : android.view.View(context) {
     private val density = resources.displayMetrics.density
