@@ -175,9 +175,13 @@ fun MapDownloadDialog(
                         color = MaterialTheme.colorScheme.error
                     )
                 }
-                val isLoopbackHttp = url.startsWith("http://127.0.0.1", ignoreCase = true) ||
-                    url.startsWith("http://localhost", ignoreCase = true) ||
-                    url.startsWith("http://[::1]", ignoreCase = true)
+                val httpAuthority = url.removePrefix("http://").substringBefore('/').substringBefore('?').lowercase()
+                val isLoopbackHttp = httpAuthority == "localhost" ||
+                    httpAuthority.startsWith("localhost:") ||
+                    httpAuthority == "127.0.0.1" ||
+                    httpAuthority.startsWith("127.0.0.1:") ||
+                    httpAuthority == "[::1]" ||
+                    httpAuthority.startsWith("[::1]:")
                 if (url.startsWith("http://", ignoreCase = true) && !isLoopbackHttp) {
                     Text(
                         "Use HTTPS for external sources. HTTP is allowed only for local development servers.",
