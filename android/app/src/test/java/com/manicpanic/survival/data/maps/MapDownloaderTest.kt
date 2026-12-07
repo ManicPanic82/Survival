@@ -112,7 +112,7 @@ class MapDownloaderTest {
                 "Test attribution", true
             )
             val events = downloader.download(
-                MapDownloader.Request(source, GeoBounds.around(51.5, -0.12, 0.5), 9, 9)
+                MapDownloader.Request(source, GeoBounds.around(51.5, -0.12, 5.0), 12, 12)
             ).toList()
 
             assertTrue(events.any { it is MapDownloader.Event.Failed && it.message.contains("No partial map was saved") })
