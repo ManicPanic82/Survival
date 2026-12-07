@@ -30,7 +30,8 @@ class MapDownloaderTest {
         val source = MapDownloader.Source(
             name = "Downloaded Test",
             urlTemplate = "https://tiles.test/{z}/{x}/{y}.png",
-            attribution = "Test attribution"
+            attribution = "Test attribution",
+            offlineUseConfirmed = true
         )
 
         val events = downloader.download(
@@ -52,13 +53,61 @@ class MapDownloaderTest {
     }
 
     @Test
+    fun rejectsSourcesWithoutPermissionAttributionOrHttps() {
+        assertTrue(!MapDownloader.isValidSource(
+            MapDownloader.Source("No consent", "https://tiles.test/{z}/{x}/{y}.png", "Attribution")
+        ))
+        assertTrue(!MapDownloader.isValidSource(
+            MapDownloader.Source("No attribution", "https://tiles.test/{z}/{x}/{y}.png", offlineUseConfirmed = true)
+        ))
+        assertTrue(!MapDownloader.isValidSource(
+            MapDownloader.Source("HTTP", "http://tiles.test/{z}/{x}/{y}.png", "Attribution", true)
+        ))
+        assertTrue(!MapDownloader.isValidSource(
+            MapDownloader.Source("Public OSM", "https://a.tile.openstreetmap.org/{z}/{x}/{y}.png", "© OpenStreetMap contributors", true)
+        ))
+        assertTrue(MapDownloader.isValidSource(
+            MapDownloader.Source("Permitted source", "https://tiles.test/{z}/{x}/{y}.png", "Provider attribution", true)
+        ))
+    }
+
+    @Test
+    fun partialDownloadDoesNotRegisterAnIncompleteArchive() {
+        runBlocking {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val repository = OfflineMapRepository(context)
+            val before = repository.listMaps().map { it.id }.toSet()
+            var calls = 0
+            val downloader = MapDownloader(repository) {
+                calls++
+                if (calls == 1) pngBytes() else null
+            }
+            val source = MapDownloader.Source(
+                "Partial", "https://tiles.test/{z}/{x}/{y}.png",
+                "Test attribution", true
+            )
+            val events = downloader.download(
+                MapDownloader.Request(source, GeoBounds.around(51.5, -0.12, 0.5), 9, 9)
+            ).toList()
+
+            assertTrue(events.any { it is MapDownloader.Event.Failed && it.message.contains("No partial map was saved") })
+            assertTrue(events.none { it is MapDownloader.Event.Completed })
+            assertEquals(before, repository.listMaps().map { it.id }.toSet())
+            assertTrue(repository.mapsDirectory.listFiles().orEmpty().none { it.name.startsWith(".download-") })
+        }
+    }
+
+    @Test
     fun allFailedTilesReportFailureAndLeaveNoArchive() {
         runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val repository = OfflineMapRepository(context)
         val before = repository.listMaps().map { it.id }.toSet()
         val downloader = MapDownloader(repository) { null }
-        val source = MapDownloader.Source("Broken", "https://tiles.test/{z}/{x}/{y}.png")
+        val source = MapDownloader.Source(
+            "Broken", "https://tiles.test/{z}/{x}/{y}.png",
+            attribution = "Test attribution", offlineUseConfirmed = true
+        )
 
         val events = downloader.download(
             MapDownloader.Request(source, GeoBounds.around(51.5, -0.12, 0.5), 9, 9)
