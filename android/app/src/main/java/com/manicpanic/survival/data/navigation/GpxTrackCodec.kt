@@ -79,7 +79,15 @@ object GpxTrackCodec {
         while (parser.next() != XmlPullParser.END_DOCUMENT) {
             if (parser.eventType != XmlPullParser.START_TAG) continue
             when (parser.name.substringAfter(':')) {
-                "gpx" -> rootSeen = true
+                "gpx" -> {
+                    require(parser.namespace.isNullOrBlank() || parser.namespace == GPX_NAMESPACE) {
+                        "Unsupported GPX namespace"
+                    }
+                    rootSeen = true
+                }
+                "trkseg" -> require(points.isEmpty()) {
+                    "GPX contains multiple track segments; import a single continuous segment"
+                }
                 "name" -> if (points.isEmpty()) {
                     val candidate = parser.nextText().trim().take(80)
                     if (candidate.isNotBlank()) label = candidate
@@ -121,7 +129,7 @@ object GpxTrackCodec {
                             timestamp.coerceAtLeast(0L),
                             50f
                         )
-                        previousTimestamp = timestamp.coerceAtLeast(previousTimestamp)
+                        previousTimestamp = timestamp.coerceAtLeast(0L)
                     }
                 }
             }
