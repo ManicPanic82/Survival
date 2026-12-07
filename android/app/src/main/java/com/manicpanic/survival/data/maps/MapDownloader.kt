@@ -218,7 +218,7 @@ class MapDownloader(
             database.close()
             database = null
 
-            if (completed != total) {
+            if (completed.toLong() != total) {
                 emit(Event.Failed("Tile count mismatch. No map was saved."))
                 return@flow
             }

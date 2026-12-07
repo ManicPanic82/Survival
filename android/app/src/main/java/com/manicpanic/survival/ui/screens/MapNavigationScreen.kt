@@ -45,7 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Stroke
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -837,7 +837,8 @@ fun MapNavigationScreen() {
                         InfoRow("Calibration", if (it.accuracy == null) "Checking" else if (it.isCalibrated) "Good" else "Move phone in a figure-eight")
                     }
                     heading?.let { InfoRow("Declination", "%+.1f°".format(it.magneticDeclinationDegrees)) }
-                    if (destination == null) {
+                    val activeDestination = destination
+                    if (activeDestination == null) {
                         Text(
                             "Long-press the map to set a waypoint",
                             style = MaterialTheme.typography.bodySmall,
@@ -845,7 +846,7 @@ fun MapNavigationScreen() {
                         )
                     } else {
                         Text(
-                            destination.label,
+                            activeDestination.label,
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold
                         )
