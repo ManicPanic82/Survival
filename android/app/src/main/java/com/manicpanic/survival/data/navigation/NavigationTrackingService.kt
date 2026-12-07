@@ -5,16 +5,13 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
-import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.manicpanic.survival.MainActivity
-import com.manicpanic.survival.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -94,12 +91,17 @@ class NavigationTrackingService : Service() {
     private fun stopTracking() {
         trackingJob?.cancel()
         trackingJob = null
-        if (::trackStore.isInitialized) {
-            runCatching { trackStore.finish() }
+        serviceScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    if (::trackStore.isInitialized) trackStore.finish()
+                }
+            } finally {
+                isTracking = false
+                ServiceCompat.stopForeground(this@NavigationTrackingService, ServiceCompat.STOP_FOREGROUND_REMOVE)
+                stopSelf()
+            }
         }
-        isTracking = false
-        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-        stopSelf()
     }
 
     override fun onDestroy() {

@@ -187,6 +187,19 @@ fun MapNavigationScreen() {
         }
     }
 
+    fun requestBackgroundTracking() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            beginBackgroundTracking()
+        }
+    }
+
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -572,7 +585,7 @@ fun MapNavigationScreen() {
                 OutlinedButton(
                     onClick = {
                         if (fix?.isUsable == true) {
-                            beginBackgroundTracking()
+                            requestBackgroundTracking()
                         } else {
                             importMessage = "A fresh GPS fix with accuracy of 50 m or better is needed to resume recording"
                         }
@@ -583,16 +596,7 @@ fun MapNavigationScreen() {
                 OutlinedButton(
                     onClick = {
                         if (fix?.isUsable == true) {
-                            if (Build.VERSION.SDK_INT >= 33 &&
-                                androidx.core.content.ContextCompat.checkSelfPermission(
-                                    context,
-                                    Manifest.permission.POST_NOTIFICATIONS
-                                ) != PackageManager.PERMISSION_GRANTED
-                            ) {
-                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            } else {
-                                beginBackgroundTracking()
-                            }
+                            requestBackgroundTracking()
                         } else {
                             importMessage = "A fresh GPS fix with accuracy of 50 m or better is needed to record"
                         }
