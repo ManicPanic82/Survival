@@ -63,6 +63,6 @@ object TilePlan {
         val lower = template.lowercase()
         return lower.contains("{z}") && lower.contains("{x}") &&
             (lower.contains("{y}") || lower.contains("{-y}")) &&
-            (lower.startsWith("http://") || lower.startsWith("https://"))
+            lower.startsWith("https://")
     }
 }
