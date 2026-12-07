@@ -108,6 +108,26 @@ class NavigationTrackStoreTest {
     }
 
     @Test
+    fun importedTrackIsSavedLocallyAndMarkedAsNotRecording() {
+        val imported = NavigationTrack(
+            id = "external-id",
+            label = "Imported GPX",
+            points = listOf(
+                TrackPoint(GeoPoint(51.5, -0.1), 1_700_000_000_000L, 50f),
+                TrackPoint(GeoPoint(51.5002, -0.1), 1_700_000_010_000L, 50f)
+            ),
+            isRecording = true
+        )
+
+        val saved = store.importTrack(imported)
+
+        assertFalse(saved.isRecording)
+        assertTrue(saved.id != "external-id")
+        assertEquals("Imported GPX", store.savedTracks().single().label)
+        assertEquals(2, store.savedTracks().single().points.size)
+    }
+
+    @Test
     fun onePointRecordingIsNotAddedToSavedHistory() {
         store.start()
         store.append(LocationFix(GeoPoint(51.5, -0.1), 5f))
