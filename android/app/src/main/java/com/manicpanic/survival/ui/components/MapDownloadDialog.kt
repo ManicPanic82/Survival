@@ -229,7 +229,7 @@ fun MapDownloadDialog(
 
                 when {
                     !templateValid -> Text(
-                        "Enter an http(s) URL containing {z}, {x} and {y}.",
+                        "Enter an HTTPS URL containing {z}, {x} and {y}.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
