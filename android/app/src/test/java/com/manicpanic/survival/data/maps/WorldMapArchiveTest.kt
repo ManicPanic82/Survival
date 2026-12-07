@@ -37,6 +37,8 @@ class WorldMapArchiveTest {
             assertNotNull(meta.bounds)
             assertTrue(meta.bounds!!.contains(51.5074, -0.1276))
             assertTrue(it.hasTile(6, 31, 21))
+            assertTrue(it.hasTileAtCoordinate(51.5074, -0.1276))
+            assertTrue(!it.hasTileAtCoordinate(90.0, -0.1276))
         }
 
         val archive = MBTilesFileArchive.getDatabaseFileArchive(file)
