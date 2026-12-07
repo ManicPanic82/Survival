@@ -56,6 +56,7 @@ class TilePlanTest {
     fun validatesUrlTemplates() {
         assertTrue(TilePlan.isValidTemplate("https://host/{z}/{x}/{y}.png"))
         assertFalse(TilePlan.isValidTemplate("http://host/tiles?z={z}&x={x}&y={y}"))
+        assertTrue(TilePlan.isValidTemplate("http://127.0.0.1:8765/{z}/{x}/{y}.png"))
         assertTrue(TilePlan.isValidTemplate("https://host/{z}/{x}/{-y}.png"))
         assertFalse(TilePlan.isValidTemplate("https://host/{z}/{x}.png"))
         assertFalse(TilePlan.isValidTemplate("file:///sdcard/{z}/{x}/{y}.png"))
