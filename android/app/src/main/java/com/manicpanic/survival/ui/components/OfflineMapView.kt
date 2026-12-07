@@ -1,7 +1,12 @@
 package com.manicpanic.survival.ui.components
 
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.view.Gravity
+import android.widget.FrameLayout
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -28,6 +33,9 @@ import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.sources.GeoJsonSource
+import kotlin.math.floor
+import kotlin.math.log10
+import kotlin.math.pow
 
 /**
  * Offline-only MapLibre renderer.
@@ -152,6 +160,26 @@ private class MapLibreMapHolder(
             }
             loadedMap.setStyle(Style.Builder().fromJson(createOfflineStyle(maps))) { style ->
                 installNavigationLayers(style)
+                val scaleBar = MapScaleBarView(mapView.context)
+                val density = mapView.resources.displayMetrics.density
+                mapView.addView(
+                    scaleBar,
+                    FrameLayout.LayoutParams(
+                        (156 * density).toInt(),
+                        (48 * density).toInt(),
+                        Gravity.TOP or Gravity.START
+                    ).apply {
+                        leftMargin = (8 * density).toInt()
+                        topMargin = (8 * density).toInt()
+                    }
+                )
+                loadedMap.addOnCameraIdleListener {
+                    loadedMap.cameraPosition.target?.let { target ->
+                        scaleBar.update(
+                            loadedMap.projection.getMetersPerPixelAtLatitude(target.latitude)
+                        )
+                    }
+                }
                 loadedMap.moveCamera(
                     CameraUpdateFactory.newCameraPosition(
                         CameraPosition.Builder()
@@ -160,6 +188,11 @@ private class MapLibreMapHolder(
                             .build()
                     )
                 )
+                loadedMap.cameraPosition.target?.let { target ->
+                    scaleBar.update(
+                        loadedMap.projection.getMetersPerPixelAtLatitude(target.latitude)
+                    )
+                }
                 updateOverlays()
                 applyFocusIfChanged()
             }
@@ -357,6 +390,75 @@ private class MapLibreMapHolder(
         }
     }
 }
+
+ 
+/** A compact metric scale bar updated whenever the map camera becomes idle. */
+private class MapScaleBarView(context: Context) : android.view.View(context) {
+    private val density = resources.displayMetrics.density
+    private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xDDF8F8F4.toInt()
+        style = Paint.Style.FILL
+    }
+    private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.BLACK
+        strokeWidth = 2f * density
+        style = Paint.Style.STROKE
+    }
+    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.BLACK
+        textSize = 12f * density
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    }
+    private var barWidth = 0f
+    private var label = ""
+
+    fun update(metersPerPixel: Double) {
+        if (!metersPerPixel.isFinite() || metersPerPixel <= 0.0) return
+        val targetWidth = 96f * density
+        val targetDistance = targetWidth * metersPerPixel
+        val distance = niceDistance(targetDistance)
+        barWidth = (distance / metersPerPixel).toFloat().coerceIn(24f * density, targetWidth)
+        label = if (distance >= 1_000.0) {
+            "${formatNumber(distance / 1_000.0)} km"
+        } else {
+            "${formatNumber(distance)} m"
+        }
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val left = 8f * density
+        val top = 4f * density
+        val right = width - 4f * density
+        val bottom = height - 4f * density
+        canvas.drawRoundRect(left, top, right, bottom, 6f * density, 6f * density, backgroundPaint)
+        if (label.isBlank() || barWidth <= 0f) return
+
+        canvas.drawText(label, left + 4f * density, top + 15f * density, textPaint)
+        val lineStart = left + 4f * density
+        val lineEnd = lineStart + barWidth
+        val lineY = bottom - 8f * density
+        canvas.drawLine(lineStart, lineY, lineEnd, lineY, linePaint)
+        canvas.drawLine(lineStart, lineY - 4f * density, lineStart, lineY + 1f * density, linePaint)
+        canvas.drawLine(lineEnd, lineY - 4f * density, lineEnd, lineY + 1f * density, linePaint)
+    }
+
+    private fun niceDistance(target: Double): Double {
+        val magnitude = 10.0.pow(floor(log10(target)))
+        val fraction = target / magnitude
+        val nice = when {
+            fraction >= 5.0 -> 5.0
+            fraction >= 2.0 -> 2.0
+            else -> 1.0
+        }
+        return nice * magnitude
+    }
+
+    private fun formatNumber(value: Double): String =
+        if (value >= 10.0 || value % 1.0 == 0.0) "%.0f".format(value) else "%.1f".format(value)
+}
+
 
 private class MapViewLifecycle(private val mapView: MapView) {
     private var started = false
