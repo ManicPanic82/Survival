@@ -48,7 +48,7 @@ class HttpTileFetcher(private val context: Context) : TileFetcher {
         return try {
             connection.connectTimeout = CONNECT_TIMEOUT_MS
             connection.readTimeout = READ_TIMEOUT_MS
-            connection.instanceFollowRedirects = true
+            connection.instanceFollowRedirects = false
             connection.setRequestProperty("User-Agent", "${context.packageName} offline-map-downloader")
             if (connection.responseCode != HttpURLConnection.HTTP_OK) {
                 null
