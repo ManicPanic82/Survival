@@ -2,7 +2,6 @@ package com.manicpanic.survival.ui.components
 
 import android.content.Context
 import android.graphics.Color
-import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
