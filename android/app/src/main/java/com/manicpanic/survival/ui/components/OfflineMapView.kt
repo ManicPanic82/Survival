@@ -2,13 +2,13 @@ package com.manicpanic.survival.ui.components
 
 import android.content.Context
 import android.graphics.Color
-import android.os.Bundle
 import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -51,16 +51,15 @@ fun OfflineMapView(
     attribution: String? = null,
     onDestinationSelected: (GeoPoint) -> Unit
 ) {
+    val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentOnDestinationSelected = rememberUpdatedState(onDestinationSelected)
     val mapKey = maps.joinToString("|") { it.id }
 
     key(mapKey) {
-        val mapView = remember {
-            MapLibre.getInstance(androidx.compose.ui.platform.LocalContext.current.applicationContext)
-            MapView(androidx.compose.ui.platform.LocalContext.current).also {
-                it.onCreate(null as Bundle?)
-            }
+        val mapView = remember(context) {
+            MapLibre.getInstance(context.applicationContext)
+            MapView(context).also { it.onCreate(null) }
         }
         val holder = remember(mapView) {
             MapLibreMapHolder(
@@ -209,8 +208,7 @@ private class MapLibreMapHolder(
             LineLayer(LAYER_BEARING, SOURCE_BEARING).apply {
                 setProperties(
                     PropertyFactory.lineColor(Color.rgb(0xE5, 0x39, 0x35)),
-                    PropertyFactory.lineWidth(2.5f),
-                    PropertyFactory.lineDasharray(arrayOf(2f, 2f))
+                    PropertyFactory.lineWidth(2.5f)
                 )
             }
         )
@@ -280,9 +278,12 @@ private class MapLibreMapHolder(
                 .put("tileSize", 256)
                 .put("minzoom", metadata.minZoom)
                 .put("maxzoom", metadata.maxZoom)
-            metadata.attribution?.takeIf { it.isNotBlank() }?.let {
-                source.put("attribution", it)
-            }
+            source.put(
+                "attribution",
+                metadata.attribution?.takeIf { it.isNotBlank() }
+                    ?: attribution?.takeIf { it.isNotBlank() }
+                    ?: "Attribution unavailable for ${metadata.displayName}"
+            )
             sources.put(sourceId, source)
             layers.put(
                 JSONObject()
