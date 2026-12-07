@@ -75,6 +75,31 @@ class MapDownloaderTest {
     }
 
     @Test
+    fun rejectsMixedPngAndJpegTilesInsteadOfWritingWrongFormatMetadata() {
+        runBlocking {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val repository = OfflineMapRepository(context)
+            val before = repository.listMaps().map { it.id }.toSet()
+            var calls = 0
+            val downloader = MapDownloader(repository) {
+                calls++
+                if (calls == 1) pngBytes() else jpegBytes()
+            }
+            val source = MapDownloader.Source(
+                "Mixed formats", "https://tiles.test/{z}/{x}/{y}.png",
+                "Test attribution", true
+            )
+            val events = downloader.download(
+                MapDownloader.Request(source, GeoBounds.around(51.5, -0.12, 5.0), 12, 12)
+            ).toList()
+
+            assertTrue(events.any { it is MapDownloader.Event.Failed })
+            assertTrue(events.none { it is MapDownloader.Event.Completed })
+            assertEquals(before, repository.listMaps().map { it.id }.toSet())
+        }
+    }
+
+    @Test
     fun rejectsSourcesWithoutPermissionAttributionOrHttps() {
         assertTrue(!MapDownloader.isValidSource(
             MapDownloader.Source("No consent", "https://tiles.test/{z}/{x}/{y}.png", "Attribution")
