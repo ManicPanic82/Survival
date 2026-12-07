@@ -92,7 +92,7 @@ class MapDownloader(
             require(minZoom in 0..MAX_ZOOM) { "minZoom out of range" }
             require(maxZoom in minZoom..MAX_ZOOM) { "maxZoom out of range" }
             require(TilePlan.isValidTemplate(source.urlTemplate)) { "invalid tile URL template" }
-            validateSource(source)
+            MapDownloader.validateSource(source)
         }
     }
 
