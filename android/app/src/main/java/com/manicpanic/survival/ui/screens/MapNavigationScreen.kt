@@ -340,10 +340,12 @@ fun MapNavigationScreen() {
     // The foreground service owns GPS sampling so recording continues while the
     // activity is backgrounded. Refresh the on-screen breadcrumb from its store.
     LaunchedEffect(fix?.timestampMillis) {
-        if (NavigationTrackingService.isRunning()) {
-            activeTrack = withContext(Dispatchers.IO) {
-                trackStore.activeTrack()?.copy(isRecording = true)
-            }
+        val running = NavigationTrackingService.isRunning()
+        activeTrack = withContext(Dispatchers.IO) {
+            trackStore.activeTrack()?.copy(isRecording = running)
+        }
+        if (!running) {
+            savedTracks = withContext(Dispatchers.IO) { trackStore.savedTracks() }
         }
     }
 
