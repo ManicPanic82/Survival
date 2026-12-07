@@ -127,6 +127,24 @@ class NavigationTrackStoreTest {
         assertEquals(2, store.savedTracks().single().points.size)
     }
 
+
+    @Test
+    fun resumedServiceSessionContinuesTheSamePersistedTrack() {
+        store.start("Background walk")
+        val now = System.currentTimeMillis()
+        store.append(LocationFix(GeoPoint(51.5, -0.1), 5f, timestampMillis = now - 20_000L))
+
+        val restartedStore = NavigationTrackStore(context)
+        val resumed = restartedStore.resume()!!
+        val updated = restartedStore.append(
+            LocationFix(GeoPoint(51.5002, -0.1), 5f, timestampMillis = now - 9_000L)
+        )
+
+        assertEquals(resumed.id, updated!!.id)
+        assertEquals(2, updated.points.size)
+        assertEquals("Background walk", restartedStore.activeTrack()!!.label)
+    }
+
     @Test
     fun onePointRecordingIsNotAddedToSavedHistory() {
         store.start()

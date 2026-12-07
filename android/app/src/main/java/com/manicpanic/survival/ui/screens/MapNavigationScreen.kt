@@ -5,6 +5,8 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -70,6 +72,7 @@ import com.manicpanic.survival.data.navigation.NavigationSolution
 import com.manicpanic.survival.data.navigation.NavigationWaypointStore
 import com.manicpanic.survival.data.navigation.NavigationTrack
 import com.manicpanic.survival.data.navigation.NavigationTrackStore
+import com.manicpanic.survival.data.navigation.NavigationTrackingService
 import com.manicpanic.survival.ui.components.MapDownloadDialog
 import com.manicpanic.survival.ui.components.OfflineMapView
 import kotlinx.coroutines.Dispatchers
@@ -143,12 +146,58 @@ fun MapNavigationScreen() {
     var importMessage by remember { mutableStateOf<String?>(null) }
     var savedWaypoints by remember { mutableStateOf(waypointStore.list()) }
     var waypointsMenuExpanded by remember { mutableStateOf(false) }
-    var activeTrack by remember { mutableStateOf(trackStore.activeTrack()) }
+    var activeTrack by remember {
+        mutableStateOf(trackStore.activeTrack()?.copy(isRecording = NavigationTrackingService.isRunning()))
+    }
     var savedTracks by remember { mutableStateOf(trackStore.savedTracks()) }
     var selectedTrack by remember { mutableStateOf<NavigationTrack?>(null) }
     var exportingTrack by remember { mutableStateOf<NavigationTrack?>(null) }
     var tracksMenuExpanded by remember { mutableStateOf(false) }
     var backtracking by remember { mutableStateOf(false) }
+
+    fun beginBackgroundTracking() {
+        if (!locationProvider.hasPermission()) {
+            importMessage = "Location permission is required to record a route"
+            return
+        }
+        try {
+            if (trackStore.activeTrack() == null) trackStore.start() else trackStore.resume()
+            androidx.core.content.ContextCompat.startForegroundService(
+                context,
+                Intent(context, NavigationTrackingService::class.java)
+                    .setAction(NavigationTrackingService.ACTION_START)
+            )
+            activeTrack = trackStore.activeTrack()?.copy(isRecording = true)
+            selectedTrack = null
+            backtracking = false
+            importMessage = "Background route recording started. Keep the notification visible while tracking."
+        } catch (error: Exception) {
+            activeTrack = trackStore.activeTrack()
+            importMessage = "Could not start background tracking: ${error.message ?: "unknown error"}"
+        }
+    }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            beginBackgroundTracking()
+        } else {
+            importMessage = "Notification permission is needed to show the ongoing route-recording control"
+        }
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val running = NavigationTrackingService.isRunning()
+                activeTrack = trackStore.activeTrack()?.copy(isRecording = running)
+                savedTracks = trackStore.savedTracks()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     LaunchedEffect(Unit) {
         if (maps.none { it.isBundled }) {
@@ -275,12 +324,13 @@ fun MapNavigationScreen() {
         }
     }
 
-    // Persist only usable GPS fixes while recording. The store filters jitter and
-    // enforces a minimum time/distance interval between samples.
-    LaunchedEffect(activeTrack?.isRecording, fix?.timestampMillis) {
-        val currentFix = fix
-        if (activeTrack?.isRecording == true && currentFix?.isUsable == true) {
-            activeTrack = withContext(Dispatchers.IO) { trackStore.append(currentFix) }
+    // The foreground service owns GPS sampling so recording continues while the
+    // activity is backgrounded. Refresh the on-screen breadcrumb from its store.
+    LaunchedEffect(fix?.timestampMillis) {
+        if (NavigationTrackingService.isRunning()) {
+            activeTrack = withContext(Dispatchers.IO) {
+                trackStore.activeTrack()?.copy(isRecording = true)
+            }
         }
     }
 
@@ -502,6 +552,10 @@ fun MapNavigationScreen() {
                     onClick = {
                         scope.launch {
                             val finished = withContext(Dispatchers.IO) { trackStore.finish() }
+                            context.startService(
+                                Intent(context, NavigationTrackingService::class.java)
+                                    .setAction(NavigationTrackingService.ACTION_STOP)
+                            )
                             activeTrack = null
                             savedTracks = withContext(Dispatchers.IO) { trackStore.savedTracks() }
                             selectedTrack = finished?.takeIf { it.points.size >= 2 }
@@ -518,9 +572,7 @@ fun MapNavigationScreen() {
                 OutlinedButton(
                     onClick = {
                         if (fix?.isUsable == true) {
-                            activeTrack = trackStore.resume()
-                            selectedTrack = null
-                            backtracking = false
+                            beginBackgroundTracking()
                         } else {
                             importMessage = "A fresh GPS fix with accuracy of 50 m or better is needed to resume recording"
                         }
@@ -531,10 +583,15 @@ fun MapNavigationScreen() {
                 OutlinedButton(
                     onClick = {
                         if (fix?.isUsable == true) {
-                            scope.launch {
-                                activeTrack = withContext(Dispatchers.IO) { trackStore.start() }
-                                selectedTrack = null
-                                backtracking = false
+                            if (Build.VERSION.SDK_INT >= 33 &&
+                                androidx.core.content.ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                ) != PackageManager.PERMISSION_GRANTED
+                            ) {
+                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                beginBackgroundTracking()
                             }
                         } else {
                             importMessage = "A fresh GPS fix with accuracy of 50 m or better is needed to record"

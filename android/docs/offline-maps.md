@@ -76,3 +76,10 @@ For development, `scripts/serve_test_tiles.py` serves synthetic tiles, and
   is populated.
 - Imported archives without attribution remain usable, but the map displays an
   attribution warning. Confirm their licence and attribution before use.
+
+
+## Background GPS route recording
+
+Route recording runs in a location foreground service, not in the map screen's lifecycle. Start or resume recording while the app is visible and keep the ongoing **Survival route recording** notification active. The notification includes a Stop recording action. GPS fixes continue to be sampled while the screen is off or the user switches apps; samples are filtered and stored locally by the existing bounded track store.
+
+Android 13 and later require notification permission for the app to show the ongoing notification, so the app requests it before starting a new recording. Android 14 and later also require the location foreground-service permission and the service's declared `location` type; these are included in the manifest. The app does not request `ACCESS_BACKGROUND_LOCATION`: tracking is user-initiated while the activity is visible and continues under the location foreground service. If permission is revoked or Android terminates the process, the unfinished track remains as a paused local draft and can be resumed from the map screen. A device restart or force-stop may interrupt tracking; users should check the notification before relying on a recording.
