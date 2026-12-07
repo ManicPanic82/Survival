@@ -108,9 +108,12 @@ class MbTilesReader private constructor(private val database: SQLiteDatabase) : 
         }
 
         /** Opens [file] read-only, returning null when it is not a usable SQLite database. */
-        fun open(file: File): MbTilesReader? = runCatching {
+        fun open(file: File): MbTilesReader? = try {
             require(file.isFile) { "not a file" }
             MbTilesReader(SQLiteDatabase.openDatabase(file.absolutePath, null, SQLiteDatabase.OPEN_READONLY))
-        }.getOrNull()
+        } catch (error: Throwable) {
+            android.util.Log.w("MbTilesReader", "Cannot open $file: ${error.message}", error)
+            null
+        }
     }
 }

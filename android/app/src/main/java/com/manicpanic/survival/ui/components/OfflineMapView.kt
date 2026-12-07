@@ -178,6 +178,18 @@ private fun createMapView(
             emptyArray()
         )
     )
+    try {
+        val archive = org.osmdroid.tileprovider.modules.MBTilesFileArchive
+            .getDatabaseFileArchive(archives.first())
+        val bytes = archive.getInputStream(
+            XYTileSource("offline", minZoom, maxZoom, 256, "png", emptyArray()),
+            org.osmdroid.util.MapTileIndex.getTileIndex(6, 31, 21)
+        )?.use { it.readBytes() }
+        Log.d("OfflineMapView", "direct tile read: ${bytes?.size} bytes")
+        archive.close()
+    } catch (error: Throwable) {
+        Log.w("OfflineMapView", "direct tile read failed", error)
+    }
     mapView.setMinZoomLevel(minZoom.toDouble())
     mapView.setMaxZoomLevel(maxZoom.toDouble())
     mapView.controller.setZoom(initialZoom.toDouble())

@@ -21,7 +21,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -462,6 +464,15 @@ fun MapNavigationScreen() {
             }
         }
 
+        // Lower panel: capped and scrollable so the map always keeps usable height
+        // on small screens instead of collapsing to zero.
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 200.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+
         // Map controls
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -897,6 +908,7 @@ fun MapNavigationScreen() {
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
         )
+        }
     }
 
     if (showDownloadDialog) {
