@@ -112,6 +112,14 @@ class OfflineMapRepository(private val context: Context) {
     fun covers(metadata: OfflineMapMetadata, latitude: Double, longitude: Double): Boolean =
         metadata.covers(latitude, longitude)
 
+    /** Checks both declared bounds and actual tile presence at the coordinate. */
+    fun hasTileAt(metadata: OfflineMapMetadata, latitude: Double, longitude: Double): Boolean {
+        if (!metadata.covers(latitude, longitude)) return false
+        return MbTilesReader.open(metadata.file)?.use {
+            it.hasTileAtCoordinate(latitude, longitude)
+        } ?: false
+    }
+
     private fun uniqueFile(base: String): File {
         var candidate = File(mapsDirectory, "$base$MBTILES_EXTENSION")
         var index = 1
