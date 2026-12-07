@@ -1,5 +1,13 @@
 # Offline map data
 
+## Map renderer
+
+The Android map is rendered by **MapLibre Native 13.8.0** using its OpenGL ES backend for broad Android-device compatibility. The Compose screen hosts the native MapView and forwards Android lifecycle events to it. The renderer reads local raster MBTiles archives directly through MapLibre's `mbtiles://` tile protocol. The map style contains no remote style, glyph, sprite or tile URLs, so displaying an installed map does not require a network connection.
+
+The world overview is drawn first and the selected regional archive above it. GPS position, destination, bearing line, recorded route and return-point overlays are GeoJSON sources owned by the map view; their authoritative data remains in the existing navigation and track stores. Long-pressing the map still creates a waypoint.
+
+The current importer and downloader intentionally remain **raster MBTiles** workflows (PNG/JPEG tiles). MapLibre Native can also read vector MBTiles, but rendering those requires a compatible vector style and source-layer definitions; arbitrary vector archives are not yet presented as supported imports. PMTiles is a possible future package format, but MapLibre Native's PMTiles source support does not provide offline-pack downloads or caching, so it is not substituted for the current local MBTiles workflow.
+
 ## Built-in world overview
 
 The app ships with `assets/maps/world-overview.mbtiles` (~26 MiB):
@@ -36,7 +44,7 @@ Respect each tile provider's usage policy and licence. In particular,
 `tile.openstreetmap.org` forbids bulk downloading and offline caching; use
 self-hosted or explicitly offline-permitted sources instead. OpenStreetMap
 data is ODbL and requires attribution; imported archives should carry their
-attribution in the MBTiles `metadata` table, which the app displays.
+attribution in the MBTiles `metadata` table, which the app displays through MapLibre's attribution control.
 
 ## Built-in downloader
 
@@ -50,7 +58,7 @@ user-supplied XYZ tile source straight into a standard MBTiles archive:
 - Live tile-count estimate, progress bar and cancellation.
 - One download is capped at 50,000 tiles.
 - The user must confirm that the provider permits offline use, and provide
-  attribution that is stored in MBTiles metadata and shown on the map.
+  attribution that is stored in MBTiles metadata and shown through MapLibre's attribution control.
 - The public `tile.openstreetmap.org` host is blocked by the downloader.
 - Downloads are all-or-nothing: if any requested tile fails, the temporary
   archive is discarded instead of registering an incomplete map.
