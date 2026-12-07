@@ -69,6 +69,9 @@ class MapDownloaderTest {
         assertTrue(MapDownloader.isValidSource(
             MapDownloader.Source("Permitted source", "https://tiles.test/{z}/{x}/{y}.png", "Provider attribution", true)
         ))
+        assertTrue(MapDownloader.isValidSource(
+            MapDownloader.Source("Local test server", "http://127.0.0.1:8765/{z}/{x}/{y}.png", "Local test", true)
+        ))
     }
 
     @Test
