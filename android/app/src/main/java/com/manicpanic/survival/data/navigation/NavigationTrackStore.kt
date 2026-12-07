@@ -112,6 +112,31 @@ class NavigationTrackStore(context: Context) {
         return active.copy(isRecording = false)
     }
 
+    /** Add an externally imported GPX track to the bounded local history. */
+    @Synchronized
+    fun importTrack(track: NavigationTrack): NavigationTrack {
+        require(track.points.size in 2..MAX_POINTS_PER_TRACK) {
+            "Imported route must contain between 2 and $MAX_POINTS_PER_TRACK points"
+        }
+        val imported = track.copy(
+            id = UUID.randomUUID().toString(),
+            label = track.label.trim().take(MAX_LABEL_LENGTH).ifBlank { "Imported route" },
+            points = track.points.map { sample ->
+                sample.copy(
+                    accuracyMeters = sample.accuracyMeters.takeIf {
+                        it.isFinite() && it in 0f..LocationFix.MAX_USABLE_ACCURACY_METERS
+                    } ?: LocationFix.MAX_USABLE_ACCURACY_METERS
+                )
+            },
+            isRecording = false
+        )
+        val saved = (savedTracks() + imported).takeLast(MAX_SAVED_TRACKS)
+        val array = JSONArray()
+        saved.forEach { array.put(JSONObject(encodeTrack(it))) }
+        preferences.edit().putString(KEY_SAVED, array.toString()).apply()
+        return imported
+    }
+
     @Synchronized
     fun delete(id: String) {
         val array = JSONArray()
