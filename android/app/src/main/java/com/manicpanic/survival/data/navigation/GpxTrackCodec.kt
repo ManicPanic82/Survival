@@ -2,6 +2,7 @@ package com.manicpanic.survival.data.navigation
 
 import android.util.Xml
 import org.xmlpull.v1.XmlPullParser
+import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.time.Instant
@@ -56,8 +57,15 @@ object GpxTrackCodec {
     }
 
     fun read(input: InputStream, fallbackLabel: String = "Imported route"): NavigationTrack {
-        val bytes = input.readNBytes(MAX_IMPORT_BYTES + 1)
-        require(bytes.size <= MAX_IMPORT_BYTES) { "GPX file is larger than 10 MB" }
+        val buffer = ByteArray(8 * 1024)
+        val output = ByteArrayOutputStream()
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            require(output.size() + count <= MAX_IMPORT_BYTES) { "GPX file is larger than 10 MB" }
+            output.write(buffer, 0, count)
+        }
+        val bytes = output.toByteArray()
 
         val parser = Xml.newPullParser()
         parser.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
