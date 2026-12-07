@@ -228,10 +228,13 @@ class MapDownloader(
                 .replace("{-y}", "0", ignoreCase = true)
                 .replace("{y}", "0", ignoreCase = true)
             val url = URL(expanded)
-            require(url.protocol.equals("https", ignoreCase = true)) {
-                "Tile sources must use HTTPS"
-            }
             val host = url.host.lowercase()
+            val secure = url.protocol.equals("https", ignoreCase = true)
+            val loopbackDevelopment = url.protocol.equals("http", ignoreCase = true) &&
+                host in setOf("localhost", "127.0.0.1", "::1")
+            require(secure || loopbackDevelopment) {
+                "Tile sources must use HTTPS (HTTP is allowed only for loopback development servers)"
+            }
             require(host != "tile.openstreetmap.org" &&
                 !host.endsWith(".tile.openstreetmap.org")
             ) {
