@@ -258,7 +258,8 @@ class MapDownloader(
                 .replace("{-y}", "0", ignoreCase = true)
                 .replace("{y}", "0", ignoreCase = true)
             val url = URL(expanded)
-            val host = url.host.lowercase()
+            val host = url.host.lowercase().removePrefix("[").removeSuffix("]")
+            require(host.isNotBlank()) { "Tile source host is missing" }
             val secure = url.protocol.equals("https", ignoreCase = true)
             val loopbackDevelopment = url.protocol.equals("http", ignoreCase = true) &&
                 host in setOf("localhost", "127.0.0.1", "::1")
