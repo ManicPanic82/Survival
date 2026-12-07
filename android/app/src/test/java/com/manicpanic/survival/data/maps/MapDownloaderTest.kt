@@ -14,7 +14,10 @@ import org.robolectric.RobolectricTestRunner
 class MapDownloaderTest {
 
     private fun pngBytes(): ByteArray =
-        byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 1, 2, 3, 4)
+        byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+
+    private fun jpegBytes(): ByteArray =
+        byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xD9.toByte())
 
     @Test
     fun downloadsTilesAndRegistersMbtilesArchive() {
@@ -44,11 +47,30 @@ class MapDownloaderTest {
         assertEquals(expected, completed.metadata.tileCount)
         assertEquals("Downloaded Test", completed.metadata.displayName)
         assertEquals("Test attribution", completed.metadata.attribution)
+        assertEquals("png", completed.metadata.format)
         assertEquals(bounds, completed.metadata.bounds)
         assertTrue(events.any { it is MapDownloader.Event.Progress })
         assertTrue(requested.all { it.startsWith("https://tiles.test/") })
 
         completed.metadata.file.delete()
+        }
+    }
+
+    @Test
+    fun recordsJpegFormatForJpegTileSources() {
+        runBlocking {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val repository = OfflineMapRepository(context)
+            val source = MapDownloader.Source(
+                "JPEG map", "https://tiles.test/{z}/{x}/{y}.jpg",
+                "Test attribution", true
+            )
+            val events = MapDownloader(repository) { jpegBytes() }.download(
+                MapDownloader.Request(source, GeoBounds.around(51.5, -0.12, 0.5), 9, 9)
+            ).toList()
+            val completed = events.filterIsInstance<MapDownloader.Event.Completed>().single()
+            assertEquals("jpg", completed.metadata.format)
+            completed.metadata.file.delete()
         }
     }
 
