@@ -72,7 +72,8 @@ object TilePlan {
             .replace("{-y}", "0", ignoreCase = true)
             .replace("{y}", "0", ignoreCase = true)
         val url = runCatching { URL(expanded) }.getOrNull() ?: return false
-        val host = url.host.lowercase()
+        val host = url.host.lowercase().removePrefix("[").removeSuffix("]")
+        if (host.isBlank()) return false
         return url.protocol.equals("https", ignoreCase = true) ||
             (url.protocol.equals("http", ignoreCase = true) &&
                 host in setOf("localhost", "127.0.0.1", "::1"))
