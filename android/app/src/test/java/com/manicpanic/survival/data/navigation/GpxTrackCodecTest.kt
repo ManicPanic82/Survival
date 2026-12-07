@@ -88,6 +88,22 @@ class GpxTrackCodecTest {
     }
 
     @Test
+    fun refusesDisconnectedTrackSegmentsInsteadOfDrawingAFalseShortcut() {
+        val xml = """
+            <gpx version="1.1" creator="test">
+              <trk>
+                <trkseg><trkpt lat="51.5" lon="-0.1"/></trkseg>
+                <trkseg><trkpt lat="51.6" lon="-0.2"/></trkseg>
+              </trk>
+            </gpx>
+        """.trimIndent()
+
+        assertThrows(IllegalArgumentException::class.java) {
+            GpxTrackCodec.read(ByteArrayInputStream(xml.toByteArray()))
+        }
+    }
+
+    @Test
     fun refusesTracksThatCannotBeExported() {
         val onePoint = NavigationTrack(
             id = "short",
