@@ -2,35 +2,40 @@ package com.manicpanic.survival.ui.components
 
 import android.content.Context
 import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
 import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.manicpanic.survival.data.maps.OfflineMapMetadata
 import com.manicpanic.survival.data.navigation.GeoPoint
 import com.manicpanic.survival.data.navigation.NavigationDestination
-import org.osmdroid.config.Configuration
-import org.osmdroid.events.MapEventsReceiver
-import org.osmdroid.tileprovider.modules.OfflineTileProvider
-import org.osmdroid.tileprovider.tilesource.XYTileSource
-import org.osmdroid.tileprovider.util.SimpleRegisterReceiver
-import org.osmdroid.util.GeoPoint as OsmGeoPoint
-import org.osmdroid.views.MapView
-import org.osmdroid.views.overlay.CopyrightOverlay
-import org.osmdroid.views.overlay.MapEventsOverlay
-import org.osmdroid.views.overlay.Marker
-import org.osmdroid.views.overlay.Polyline
-import org.osmdroid.views.overlay.ScaleBarOverlay
+import org.json.JSONArray
+import org.json.JSONObject
+import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.sources.GeoJsonSource
 
 /**
- * Offline-only osmdroid map view.
+ * Offline-only MapLibre renderer.
  *
- * Tiles come exclusively from imported MBTiles archives through
- * [OfflineTileProvider]; the download provider is never installed and
- * `useDataConnection` is disabled, so the view cannot fetch from a network.
+ * Existing MBTiles archives are read directly by MapLibre's native mbtiles://
+ * protocol. No network style, tile URL or online fallback is configured.
+ * Navigation state remains owned by the existing GPS/track/waypoint services.
  */
 @Composable
 fun OfflineMapView(
@@ -46,228 +51,366 @@ fun OfflineMapView(
     attribution: String? = null,
     onDestinationSelected: (GeoPoint) -> Unit
 ) {
+    val lifecycleOwner = LocalLifecycleOwner.current
     val currentOnDestinationSelected = rememberUpdatedState(onDestinationSelected)
-    key(maps.joinToString("|") { it.id }) {
+    val mapKey = maps.joinToString("|") { it.id }
+
+    key(mapKey) {
+        val mapView = remember {
+            MapLibre.getInstance(androidx.compose.ui.platform.LocalContext.current.applicationContext)
+            MapView(androidx.compose.ui.platform.LocalContext.current).also {
+                it.onCreate(null as Bundle?)
+            }
+        }
+        val holder = remember(mapView) {
+            MapLibreMapHolder(
+                mapView = mapView,
+                maps = maps,
+                initialCenter = initialCenter,
+                attribution = attribution
+            )
+        }
+        val lifecycle = remember(mapView) { MapViewLifecycle(mapView) }
+
+        androidx.compose.runtime.DisposableEffect(lifecycleOwner, lifecycle) {
+            val observer = LifecycleEventObserver { _, event ->
+                lifecycle.onEvent(event)
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            when {
+                lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) -> {
+                    lifecycle.start()
+                    lifecycle.resume()
+                }
+                lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) -> {
+                    lifecycle.start()
+                }
+            }
+            onDispose {
+                lifecycleOwner.lifecycle.removeObserver(observer)
+                lifecycle.destroy()
+            }
+        }
+
         AndroidView(
             modifier = modifier,
-            factory = { context ->
-                createMapView(context, maps, initialCenter, attribution) { point ->
-                    currentOnDestinationSelected.value(point)
-                }.also { holder -> holder.mapView.tag = holder }.mapView
+            factory = { mapView },
+            update = {
+                holder.update(
+                    userPoint = userPoint,
+                    destination = destination,
+                    trackPoints = trackPoints,
+                    backtrack = backtrack,
+                    focusPoint = focusPoint,
+                    focusRequestId = focusRequestId,
+                    onDestinationSelected = currentOnDestinationSelected.value
+                )
             },
-            update = { mapView ->
-                val holder = mapView.tag as? OfflineMapHolder ?: return@AndroidView
+            onRelease = { lifecycle.destroy() }
+        )
+    }
+}
 
-                holder.userMarker.setVisible(userPoint != null)
-                if (userPoint != null) {
-                    holder.userMarker.position = OsmGeoPoint(userPoint.latitude, userPoint.longitude)
-                }
+private class MapLibreMapHolder(
+    private val mapView: MapView,
+    private val maps: List<OfflineMapMetadata>,
+    initialCenter: GeoPoint?,
+    private val attribution: String?
+) {
+    private var map: MapLibreMap? = null
+    private var userSource: GeoJsonSource? = null
+    private var destinationSource: GeoJsonSource? = null
+    private var trackSource: GeoJsonSource? = null
+    private var trackStartSource: GeoJsonSource? = null
+    private var bearingSource: GeoJsonSource? = null
+    private var latestUserPoint: GeoPoint? = null
+    private var latestDestination: NavigationDestination? = null
+    private var latestTrackPoints: List<GeoPoint> = emptyList()
+    private var latestBacktrack = false
+    private var latestFocusPoint: GeoPoint? = null
+    private var latestFocusRequestId = Int.MIN_VALUE
+    private var appliedFocusRequestId = Int.MIN_VALUE
+    private var destinationCallback: (GeoPoint) -> Unit = {}
 
-                holder.destinationMarker.setVisible(destination != null)
-                if (destination != null) {
-                    holder.destinationMarker.position =
-                        OsmGeoPoint(destination.point.latitude, destination.point.longitude)
-                }
+    init {
+        val regional = maps.firstOrNull { !it.isBundled }
+        val primary = regional ?: maps.firstOrNull()
+        val center = initialCenter ?: primary?.bounds?.let {
+            GeoPoint(it.centerLatitude, it.centerLongitude)
+        } ?: GeoPoint(0.0, 0.0)
+        val minZoom = primary?.minZoom?.toDouble() ?: 0.0
+        val maxZoom = primary?.maxZoom?.toDouble() ?: 7.0
+        val preferredZoom = if (regional != null) 12.0 else 4.0
+        val zoom = preferredZoom.coerceIn(minZoom, maxZoom)
 
-                holder.trackStartMarker.setVisible(backtrack && trackPoints.isNotEmpty())
-                if (backtrack && trackPoints.isNotEmpty()) {
-                    val start = trackPoints.first()
-                    holder.trackStartMarker.position = OsmGeoPoint(start.latitude, start.longitude)
-                }
-
-                val visibleTrack = if (backtrack) trackPoints.asReversed() else trackPoints
-                if (visibleTrack.size >= 2) {
-                    holder.trackLine.setPoints(
-                        visibleTrack.map { OsmGeoPoint(it.latitude, it.longitude) }
+        mapView.getMapAsync { loadedMap ->
+            map = loadedMap
+            loadedMap.uiSettings.isCompassEnabled = true
+            loadedMap.uiSettings.isAttributionEnabled = true
+            loadedMap.uiSettings.isLogoEnabled = true
+            loadedMap.addOnMapLongClickListener { point ->
+                destinationCallback(GeoPoint(point.latitude, point.longitude))
+                true
+            }
+            loadedMap.setStyle(Style.Builder().fromJson(createOfflineStyle(maps))) { style ->
+                installNavigationLayers(style)
+                loadedMap.moveCamera(
+                    CameraUpdateFactory.newCameraPosition(
+                        CameraPosition.Builder()
+                            .target(LatLng(center.latitude, center.longitude))
+                            .zoom(zoom)
+                            .build()
                     )
-                    holder.trackLine.setVisible(true)
-                } else {
-                    holder.trackLine.setVisible(false)
-                }
+                )
+                updateOverlays()
+                applyFocusIfChanged()
+            }
+        }
+    }
 
-                if (userPoint != null && destination != null) {
-                    holder.bearingLine.setPoints(
-                        listOf(
-                            OsmGeoPoint(userPoint.latitude, userPoint.longitude),
-                            OsmGeoPoint(destination.point.latitude, destination.point.longitude)
-                        )
-                    )
-                    holder.bearingLine.setVisible(true)
-                } else {
-                    holder.bearingLine.setVisible(false)
-                }
+    fun update(
+        userPoint: GeoPoint?,
+        destination: NavigationDestination?,
+        trackPoints: List<GeoPoint>,
+        backtrack: Boolean,
+        focusPoint: GeoPoint?,
+        focusRequestId: Int,
+        onDestinationSelected: (GeoPoint) -> Unit
+    ) {
+        latestUserPoint = userPoint
+        latestDestination = destination
+        latestTrackPoints = trackPoints
+        latestBacktrack = backtrack
+        latestFocusPoint = focusPoint
+        latestFocusRequestId = focusRequestId
+        destinationCallback = onDestinationSelected
+        updateOverlays()
+        applyFocusIfChanged()
+    }
 
-                if (focusPoint != null && focusRequestId != holder.lastFocusRequestId) {
-                    holder.lastFocusRequestId = focusRequestId
-                    mapView.controller.animateTo(OsmGeoPoint(focusPoint.latitude, focusPoint.longitude))
-                }
+    private fun installNavigationLayers(style: Style) {
+        userSource = GeoJsonSource(SOURCE_USER, EMPTY_FEATURE_COLLECTION).also(style::addSource)
+        destinationSource = GeoJsonSource(SOURCE_DESTINATION, EMPTY_FEATURE_COLLECTION).also(style::addSource)
+        trackSource = GeoJsonSource(SOURCE_TRACK, EMPTY_FEATURE_COLLECTION).also(style::addSource)
+        trackStartSource = GeoJsonSource(SOURCE_TRACK_START, EMPTY_FEATURE_COLLECTION).also(style::addSource)
+        bearingSource = GeoJsonSource(SOURCE_BEARING, EMPTY_FEATURE_COLLECTION).also(style::addSource)
 
-                mapView.invalidate()
-            },
-            onRelease = { mapView ->
-                (mapView.tag as? OfflineMapHolder)?.let { holder ->
-                    // MapView.onDetach() also detaches the tile provider.
-                    holder.mapView.onDetach()
-                    holder.registerReceiver.destroy()
-                }
-                mapView.tag = null
+        style.addLayer(
+            LineLayer(LAYER_TRACK, SOURCE_TRACK).apply {
+                setProperties(
+                    PropertyFactory.lineColor(Color.rgb(0x00, 0x78, 0xD4)),
+                    PropertyFactory.lineWidth(4.5f),
+                    PropertyFactory.lineCap("round"),
+                    PropertyFactory.lineJoin("round")
+                )
             }
         )
-    }
-}
-
-private class OfflineMapHolder(
-    val mapView: MapView,
-    val registerReceiver: SimpleRegisterReceiver,
-    val userMarker: Marker,
-    val destinationMarker: Marker,
-    val bearingLine: Polyline,
-    val trackLine: Polyline,
-    val trackStartMarker: Marker,
-    var lastFocusRequestId: Int = Int.MIN_VALUE
-)
-
-private fun createMapView(
-    context: Context,
-    maps: List<OfflineMapMetadata>,
-    initialCenter: GeoPoint?,
-    attribution: String?,
-    onDestinationSelected: (GeoPoint) -> Unit
-): OfflineMapHolder {
-    Configuration.getInstance().apply {
-        osmdroidBasePath = java.io.File(context.filesDir, "osmdroid")
-        osmdroidTileCache = java.io.File(context.filesDir, "osmdroid-tiles")
-        userAgentValue = context.packageName
-    }
-
-    val archives = maps.map { it.file }.toTypedArray()
-    Log.d(
-        "OfflineMapView",
-        "archives: " + maps.joinToString {
-            "${it.id} size=${it.file.length()} tiles=${it.tileCount} zoom=${it.minZoom}..${it.maxZoom}"
-        }
-    )
-    val minZoom = maps.minOfOrNull { it.minZoom } ?: 0
-    val maxZoom = maps.maxOfOrNull { it.maxZoom } ?: 19
-    val bounds = maps.firstNotNullOfOrNull { it.bounds }
-    val centerLat = initialCenter?.latitude ?: bounds?.centerLatitude ?: 0.0
-    val centerLon = initialCenter?.longitude ?: bounds?.centerLongitude ?: 0.0
-    val primary = maps.firstOrNull()
-    val initialZoom = if (initialCenter != null && primary != null) {
-        primary.maxZoom.coerceAtMost(6).coerceAtLeast(primary.minZoom)
-    } else {
-        ((minZoom + maxZoom) / 2).coerceIn(minZoom, maxZoom)
-    }
-
-    val mapView = MapView(context)
-    mapView.setUseDataConnection(false)
-    mapView.setMultiTouchControls(true)
-    mapView.setBuiltInZoomControls(true)
-    mapView.setTilesScaledToDpi(true)
-
-    val registerReceiver = SimpleRegisterReceiver(context)
-    val tileProvider = OfflineTileProvider(registerReceiver, archives)
-    mapView.setTileProvider(tileProvider)
-    mapView.setTileSource(
-        XYTileSource(
-            "offline",
-            minZoom,
-            maxZoom,
-            256,
-            "png",
-            emptyArray()
+        style.addLayer(
+            LineLayer(LAYER_BEARING, SOURCE_BEARING).apply {
+                setProperties(
+                    PropertyFactory.lineColor(Color.rgb(0xE5, 0x39, 0x35)),
+                    PropertyFactory.lineWidth(2.5f),
+                    PropertyFactory.lineDasharray(arrayOf(2f, 2f))
+                )
+            }
         )
-    )
-    try {
-        val archive = org.osmdroid.tileprovider.modules.MBTilesFileArchive
-            .getDatabaseFileArchive(archives.first())
-        val bytes = archive.getInputStream(
-            XYTileSource("offline", minZoom, maxZoom, 256, "png", emptyArray()),
-            org.osmdroid.util.MapTileIndex.getTileIndex(6, 31, 21)
-        )?.use { it.readBytes() }
-        Log.d("OfflineMapView", "direct tile read: ${bytes?.size} bytes")
-        archive.close()
-    } catch (error: Throwable) {
-        Log.w("OfflineMapView", "direct tile read failed", error)
+        style.addLayer(circleLayer(LAYER_TRACK_START, SOURCE_TRACK_START, Color.rgb(0x2E, 0x7D, 0x32), 8f))
+        style.addLayer(circleLayer(LAYER_USER, SOURCE_USER, Color.rgb(0x1E, 0x88, 0xE5), 7f))
+        style.addLayer(circleLayer(LAYER_DESTINATION, SOURCE_DESTINATION, Color.rgb(0xE5, 0x39, 0x35), 8f))
     }
-    mapView.setMinZoomLevel(minZoom.toDouble())
-    mapView.setMaxZoomLevel(maxZoom.toDouble())
-    mapView.controller.setZoom(initialZoom.toDouble())
-    mapView.controller.setCenter(OsmGeoPoint(centerLat, centerLon))
 
-    val userMarker = Marker(mapView).apply {
-        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-        setIcon(dot(Color.rgb(0x1E, 0x88, 0xE5), 26))
-        title = "You"
-        setVisible(false)
-    }
-    val destinationMarker = Marker(mapView).apply {
-        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-        setIcon(dot(Color.rgb(0xE5, 0x39, 0x35), 30))
-        title = "Destination"
-        setVisible(false)
-    }
-    val bearingLine = Polyline(mapView).apply {
-        outlinePaint.color = Color.rgb(0xE5, 0x39, 0x35)
-        outlinePaint.strokeWidth = 6f
-        setGeodesic(false)
-        setVisible(false)
-    }
-    val trackLine = Polyline(mapView).apply {
-        outlinePaint.color = Color.rgb(0x00, 0x78, 0xD4)
-        outlinePaint.strokeWidth = 7f
-        setGeodesic(false)
-        setVisible(false)
-        title = "Recorded GPS track"
-    }
-    val trackStartMarker = Marker(mapView).apply {
-        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-        setIcon(dot(Color.rgb(0x2E, 0x7D, 0x32), 30))
-        title = "Recorded route start · return point"
-        setVisible(false)
-    }
-    val scaleBar = ScaleBarOverlay(mapView).apply {
-        setAlignBottom(true)
-        setAlignRight(true)
-    }
-    val copyright = CopyrightOverlay(context).apply {
-        setAlignBottom(true)
-        setAlignRight(false)
-        setOffset(8, 8)
-        setCopyrightNotice(attribution ?: "Map attribution unavailable")
-    }
-    val events = MapEventsOverlay(object : MapEventsReceiver {
-        override fun singleTapConfirmedHelper(p: OsmGeoPoint): Boolean = false
-
-        override fun longPressHelper(p: OsmGeoPoint): Boolean {
-            onDestinationSelected(GeoPoint(p.latitude, p.longitude))
-            return true
+    private fun circleLayer(id: String, source: String, color: Int, radius: Float) =
+        CircleLayer(id, source).apply {
+            setProperties(
+                PropertyFactory.circleColor(color),
+                PropertyFactory.circleRadius(radius),
+                PropertyFactory.circleStrokeColor(Color.WHITE),
+                PropertyFactory.circleStrokeWidth(2f)
+            )
         }
-    })
 
-    mapView.overlays.add(trackLine)
-    mapView.overlays.add(trackStartMarker)
-    mapView.overlays.add(bearingLine)
-    mapView.overlays.add(userMarker)
-    mapView.overlays.add(destinationMarker)
-    mapView.overlays.add(scaleBar)
-    mapView.overlays.add(copyright)
-    mapView.overlays.add(events)
+    private fun updateOverlays() {
+        if (map == null || userSource == null) return
 
-    return OfflineMapHolder(
-        mapView = mapView,
-        registerReceiver = registerReceiver,
-        userMarker = userMarker,
-        destinationMarker = destinationMarker,
-        bearingLine = bearingLine,
-        trackLine = trackLine,
-        trackStartMarker = trackStartMarker
-    )
+        userSource?.setGeoJson(pointCollection(latestUserPoint))
+        destinationSource?.setGeoJson(pointCollection(latestDestination?.point))
+        trackStartSource?.setGeoJson(
+            pointCollection(if (latestBacktrack) latestTrackPoints.firstOrNull() else null)
+        )
+        val visibleTrack = if (latestBacktrack) latestTrackPoints.asReversed() else latestTrackPoints
+        trackSource?.setGeoJson(lineCollection(visibleTrack))
+        bearingSource?.setGeoJson(
+            lineCollection(
+                if (latestUserPoint != null && latestDestination != null) {
+                    listOf(latestUserPoint!!, latestDestination!!.point)
+                } else {
+                    emptyList()
+                }
+            )
+        )
+    }
+
+    private fun applyFocusIfChanged() {
+        val target = latestFocusPoint ?: return
+        if (latestFocusRequestId == appliedFocusRequestId) return
+        val loadedMap = map ?: return
+        appliedFocusRequestId = latestFocusRequestId
+        loadedMap.animateCamera(
+            CameraUpdateFactory.newLatLng(LatLng(target.latitude, target.longitude))
+        )
+    }
+
+    private fun createOfflineStyle(archives: List<OfflineMapMetadata>): String {
+        val sources = JSONObject()
+        val layers = JSONArray()
+        layers.put(
+            JSONObject()
+                .put("id", "background")
+                .put("type", "background")
+                .put("paint", JSONObject().put("background-color", "#e8e5dc"))
+        )
+
+        // Draw the low-zoom world overview first, then the detailed regional archive.
+        val ordered = archives.sortedBy { if (it.isBundled) 0 else 1 }
+        ordered.forEach { metadata ->
+            val sourceId = if (metadata.isBundled) "world-tiles" else "regional-tiles"
+            val source = JSONObject()
+                .put("type", "raster")
+                .put("tiles", JSONArray().put("mbtiles://${metadata.file.absolutePath}"))
+                .put("tileSize", 256)
+                .put("minzoom", metadata.minZoom)
+                .put("maxzoom", metadata.maxZoom)
+            metadata.attribution?.takeIf { it.isNotBlank() }?.let {
+                source.put("attribution", it)
+            }
+            sources.put(sourceId, source)
+            layers.put(
+                JSONObject()
+                    .put("id", "${sourceId}-layer")
+                    .put("type", "raster")
+                    .put("source", sourceId)
+                    .put("paint", JSONObject().put("raster-opacity", 1.0))
+            )
+        }
+
+        return JSONObject()
+            .put("version", 8)
+            .put("name", "Survival offline map")
+            .put("sources", sources)
+            .put("layers", layers)
+            .toString()
+    }
+
+    companion object {
+        private const val SOURCE_USER = "survival-user"
+        private const val SOURCE_DESTINATION = "survival-destination"
+        private const val SOURCE_TRACK = "survival-track"
+        private const val SOURCE_TRACK_START = "survival-track-start"
+        private const val SOURCE_BEARING = "survival-bearing"
+        private const val LAYER_USER = "survival-user-layer"
+        private const val LAYER_DESTINATION = "survival-destination-layer"
+        private const val LAYER_TRACK = "survival-track-layer"
+        private const val LAYER_TRACK_START = "survival-track-start-layer"
+        private const val LAYER_BEARING = "survival-bearing-layer"
+        private const val EMPTY_FEATURE_COLLECTION = """{"type":"FeatureCollection","features":[]}"""
+
+        private fun pointCollection(point: GeoPoint?): String {
+            val features = JSONArray()
+            if (point != null) {
+                features.put(
+                    JSONObject()
+                        .put("type", "Feature")
+                        .put(
+                            "geometry",
+                            JSONObject()
+                                .put("type", "Point")
+                                .put("coordinates", JSONArray().put(point.longitude).put(point.latitude))
+                        )
+                        .put("properties", JSONObject())
+                )
+            }
+            return JSONObject()
+                .put("type", "FeatureCollection")
+                .put("features", features)
+                .toString()
+        }
+
+        private fun lineCollection(points: List<GeoPoint>): String {
+            if (points.size < 2) return EMPTY_FEATURE_COLLECTION
+            val coordinates = JSONArray()
+            points.forEach { point ->
+                coordinates.put(JSONArray().put(point.longitude).put(point.latitude))
+            }
+            val feature = JSONObject()
+                .put("type", "Feature")
+                .put(
+                    "geometry",
+                    JSONObject()
+                        .put("type", "LineString")
+                        .put("coordinates", coordinates)
+                )
+                .put("properties", JSONObject())
+            return JSONObject()
+                .put("type", "FeatureCollection")
+                .put("features", JSONArray().put(feature))
+                .toString()
+        }
+    }
 }
 
-private fun dot(color: Int, sizePx: Int): GradientDrawable = GradientDrawable().apply {
-    shape = GradientDrawable.OVAL
-    setColor(color)
-    setStroke(sizePx / 8, Color.WHITE)
-    setSize(sizePx, sizePx)
+private class MapViewLifecycle(private val mapView: MapView) {
+    private var started = false
+    private var resumed = false
+    private var destroyed = false
+
+    fun onEvent(event: Lifecycle.Event) {
+        when (event) {
+            Lifecycle.Event.ON_START -> start()
+            Lifecycle.Event.ON_RESUME -> resume()
+            Lifecycle.Event.ON_PAUSE -> pause()
+            Lifecycle.Event.ON_STOP -> stop()
+            Lifecycle.Event.ON_DESTROY -> destroy()
+            else -> Unit
+        }
+    }
+
+    fun start() {
+        if (!started && !destroyed) {
+            mapView.onStart()
+            started = true
+        }
+    }
+
+    fun resume() {
+        if (!destroyed) {
+            start()
+            if (!resumed) {
+                mapView.onResume()
+                resumed = true
+            }
+        }
+    }
+
+    private fun pause() {
+        if (resumed && !destroyed) {
+            mapView.onPause()
+            resumed = false
+        }
+    }
+
+    private fun stop() {
+        pause()
+        if (started && !destroyed) {
+            mapView.onStop()
+            started = false
+        }
+    }
+
+    fun destroy() {
+        if (!destroyed) {
+            stop()
+            mapView.onDestroy()
+            destroyed = true
+        }
+    }
 }
