@@ -175,9 +175,12 @@ fun MapDownloadDialog(
                         color = MaterialTheme.colorScheme.error
                     )
                 }
-                if (url.startsWith("http://", ignoreCase = true)) {
+                val isLoopbackHttp = url.startsWith("http://127.0.0.1", ignoreCase = true) ||
+                    url.startsWith("http://localhost", ignoreCase = true) ||
+                    url.startsWith("http://[::1]", ignoreCase = true)
+                if (url.startsWith("http://", ignoreCase = true) && !isLoopbackHttp) {
                     Text(
-                        "Use an HTTPS tile source. Unencrypted HTTP sources are blocked.",
+                        "Use HTTPS for external sources. HTTP is allowed only for local development servers.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
