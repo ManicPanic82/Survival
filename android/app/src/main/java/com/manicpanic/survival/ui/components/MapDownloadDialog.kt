@@ -8,6 +8,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -48,6 +49,7 @@ fun MapDownloadDialog(
     var name by remember { mutableStateOf(initialSource.name) }
     var url by remember { mutableStateOf(initialSource.urlTemplate) }
     var attribution by remember { mutableStateOf(initialSource.attribution) }
+    var offlinePermissionConfirmed by remember { mutableStateOf(false) }
     var latitude by remember { mutableStateOf(initialCenter?.latitude?.toString() ?: "51.5074") }
     var longitude by remember { mutableStateOf(initialCenter?.longitude?.toString() ?: "-0.1276") }
     var radiusKm by remember { mutableStateOf("10") }
@@ -77,15 +79,23 @@ fun MapDownloadDialog(
         null
     }
     val templateValid = TilePlan.isValidTemplate(url)
+    val candidateSource = MapDownloader.Source(
+        name = name.trim().ifBlank { "Regional map" },
+        urlTemplate = url.trim(),
+        attribution = attribution.trim(),
+        offlineUseConfirmed = offlinePermissionConfirmed
+    )
+    val sourceValid = MapDownloader.isValidSource(candidateSource)
     val canDownload = job == null && bounds != null && tileCount != null &&
-        tileCount in 1..MapDownloader.MAX_TILES && templateValid
+        tileCount in 1..MapDownloader.MAX_TILES && templateValid && sourceValid
 
     fun startDownload() {
         val area = bounds ?: return
         val source = MapDownloader.Source(
             name = name.trim().ifBlank { "Regional map" },
             urlTemplate = url.trim(),
-            attribution = attribution.trim()
+            attribution = attribution.trim(),
+            offlineUseConfirmed = offlinePermissionConfirmed
         )
         onSourceChanged(source)
         error = null
@@ -148,6 +158,30 @@ fun MapDownloadDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = offlinePermissionConfirmed,
+                        onCheckedChange = { offlinePermissionConfirmed = it }
+                    )
+                    Text(
+                        "I have permission to download and store this source for offline use",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                if (attribution.isBlank()) {
+                    Text(
+                        "Attribution is required and will be shown on the map.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+                if (url.startsWith("http://", ignoreCase = true)) {
+                    Text(
+                        "Use an HTTPS tile source. Unencrypted HTTP sources are blocked.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = latitude,
@@ -224,7 +258,7 @@ fun MapDownloadDialog(
                 }
 
                 Text(
-                    "Only use tile servers whose terms allow offline downloads. Public OpenStreetMap tile servers do not.",
+                    "The public OpenStreetMap tile server (tile.openstreetmap.org) does not permit bulk/offline downloads. Use a provider that explicitly permits caching or your own server.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
