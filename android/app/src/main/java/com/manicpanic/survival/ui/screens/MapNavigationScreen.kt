@@ -134,6 +134,7 @@ fun MapNavigationScreen() {
     }.collectAsStateWithLifecycle(initialValue = null)
 
     var maps by remember { mutableStateOf(mapRepository.listMaps()) }
+    var regionalMapHasTile by remember { mutableStateOf<Boolean?>(null) }
     var selectedMapId by remember { mutableStateOf<String?>(null) }
     var regionalMapId by remember { mutableStateOf(mapSettings.regionalMapId) }
     var bootstrapping by remember { mutableStateOf(true) }
@@ -172,10 +173,24 @@ fun MapNavigationScreen() {
         selectedMap?.let { add(it) }
         worldMap?.takeIf { it.id != selectedMap?.id }?.let { add(it) }
     }
-    val attribution = renderMaps.mapNotNull { it.attribution }
+    val attribution = renderMaps
+        .map { map ->
+            map.attribution?.takeIf { it.isNotBlank() }
+                ?: "Attribution unavailable for ${map.displayName}"
+        }
         .distinct()
         .joinToString(" · ")
-        .ifBlank { "Map attribution unavailable" }
+
+    LaunchedEffect(regionalMap?.id, fix?.point?.latitude, fix?.point?.longitude) {
+        val map = regionalMap
+        val point = fix?.point
+        regionalMapHasTile = null
+        if (map != null && point != null) {
+            regionalMapHasTile = withContext(Dispatchers.IO) {
+                mapRepository.hasTileAt(map, point.latitude, point.longitude)
+            }
+        }
+    }
 
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -795,9 +810,11 @@ fun MapNavigationScreen() {
                     )
                 }
                 val point = fix?.point
-                if (regionalMap != null && point != null && !regionalMap.covers(point.latitude, point.longitude)) {
+                if (regionalMap != null && point != null &&
+                    (!regionalMap.covers(point.latitude, point.longitude) || regionalMapHasTile == false)
+                ) {
                     Text(
-                        "Outside regional map coverage. World overview is shown.",
+                        "No downloaded regional tile covers this position. The world overview may be shown instead.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
