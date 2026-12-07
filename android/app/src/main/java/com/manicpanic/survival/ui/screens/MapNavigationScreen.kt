@@ -175,7 +175,7 @@ fun MapNavigationScreen() {
     val attribution = renderMaps.mapNotNull { it.attribution }
         .distinct()
         .joinToString(" · ")
-        .ifBlank { "© OpenStreetMap contributors" }
+        .ifBlank { "Map attribution unavailable" }
 
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -787,6 +787,13 @@ fun MapNavigationScreen() {
             ) {
                 InfoRow("Regional map", regionalMap?.displayName ?: "Not selected")
                 regionalMap?.let { InfoRow("Coverage", it.coverageLabel) }
+                if (regionalMap != null && regionalMap.attribution.isNullOrBlank()) {
+                    Text(
+                        "This map has no attribution in its metadata. Check the provider's licence before relying on or sharing it.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
                 val point = fix?.point
                 if (regionalMap != null && point != null && !regionalMap.covers(point.latitude, point.longitude)) {
                     Text(
