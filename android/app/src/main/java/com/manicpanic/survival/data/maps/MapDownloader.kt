@@ -8,6 +8,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -53,7 +54,7 @@ class HttpTileFetcher(private val context: Context) : TileFetcher {
                 null
             } else {
                 connection.inputStream.use { stream ->
-                    val data = stream.readBytes()
+                    val data = readTileBounded(stream) ?: return null
                     if (detectRasterTileFormat(data) != null) data else null
                 }
             }
@@ -64,9 +65,22 @@ class HttpTileFetcher(private val context: Context) : TileFetcher {
         }
     }
 
+    private fun readTileBounded(stream: java.io.InputStream): ByteArray? {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8 * 1024)
+        while (true) {
+            val count = stream.read(buffer)
+            if (count < 0) break
+            if (output.size() + count > MAX_TILE_BYTES) return null
+            output.write(buffer, 0, count)
+        }
+        return output.toByteArray()
+    }
+
     companion object {
         const val CONNECT_TIMEOUT_MS = 15_000
         const val READ_TIMEOUT_MS = 20_000
+        const val MAX_TILE_BYTES = 2 * 1024 * 1024
     }
 }
 
