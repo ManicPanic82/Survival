@@ -85,6 +85,9 @@ object GpxTrackCodec {
                     }
                     rootSeen = true
                 }
+                "trk", "rte" -> require(points.isEmpty()) {
+                    "GPX contains multiple routes or tracks; import one route at a time"
+                }
                 "trkseg" -> require(points.isEmpty()) {
                     "GPX contains multiple track segments; import a single continuous segment"
                 }
