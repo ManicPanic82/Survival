@@ -238,11 +238,11 @@ private class MapLibreMapHolder(
     }
 
     private fun installNavigationLayers(style: Style) {
-        userSource = GeoJsonSource(SOURCE_USER, EMPTY_FEATURE_COLLECTION).also(style::addSource)
-        destinationSource = GeoJsonSource(SOURCE_DESTINATION, EMPTY_FEATURE_COLLECTION).also(style::addSource)
-        trackSource = GeoJsonSource(SOURCE_TRACK, EMPTY_FEATURE_COLLECTION).also(style::addSource)
-        trackStartSource = GeoJsonSource(SOURCE_TRACK_START, EMPTY_FEATURE_COLLECTION).also(style::addSource)
-        bearingSource = GeoJsonSource(SOURCE_BEARING, EMPTY_FEATURE_COLLECTION).also(style::addSource)
+        userSource = GeoJsonSource(SOURCE_USER, EMPTY_FEATURE_COLLECTION).also { style.addSource(it) }
+        destinationSource = GeoJsonSource(SOURCE_DESTINATION, EMPTY_FEATURE_COLLECTION).also { style.addSource(it) }
+        trackSource = GeoJsonSource(SOURCE_TRACK, EMPTY_FEATURE_COLLECTION).also { style.addSource(it) }
+        trackStartSource = GeoJsonSource(SOURCE_TRACK_START, EMPTY_FEATURE_COLLECTION).also { style.addSource(it) }
+        bearingSource = GeoJsonSource(SOURCE_BEARING, EMPTY_FEATURE_COLLECTION).also { style.addSource(it) }
 
         style.addLayer(
             LineLayer(LAYER_TRACK, SOURCE_TRACK).apply {
