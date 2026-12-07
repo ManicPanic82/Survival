@@ -72,7 +72,7 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     kapt(libs.androidx.room.compiler)
 
-    implementation(libs.osmdroid.android)
+    implementation(libs.maplibre.android)
 
     testImplementation(libs.junit)
     testImplementation(kotlin("test"))
