@@ -1,5 +1,7 @@
 package com.manicpanic.survival.data.maps
 
+import java.net.URL
+
 /**
  * Plans which XYZ tiles cover a geographic area for a zoom range.
  *
@@ -61,8 +63,18 @@ object TilePlan {
     /** True when the template has z/x/y placeholders. */
     fun isValidTemplate(template: String): Boolean {
         val lower = template.lowercase()
-        return lower.contains("{z}") && lower.contains("{x}") &&
-            (lower.contains("{y}") || lower.contains("{-y}")) &&
-            lower.startsWith("https://")
+        if (!lower.contains("{z}") || !lower.contains("{x}") ||
+            (!lower.contains("{y}") && !lower.contains("{-y}"))
+        ) return false
+        val expanded = template
+            .replace("{z}", "0", ignoreCase = true)
+            .replace("{x}", "0", ignoreCase = true)
+            .replace("{-y}", "0", ignoreCase = true)
+            .replace("{y}", "0", ignoreCase = true)
+        val url = runCatching { URL(expanded) }.getOrNull() ?: return false
+        val host = url.host.lowercase()
+        return url.protocol.equals("https", ignoreCase = true) ||
+            (url.protocol.equals("http", ignoreCase = true) &&
+                host in setOf("localhost", "127.0.0.1", "::1"))
     }
 }
