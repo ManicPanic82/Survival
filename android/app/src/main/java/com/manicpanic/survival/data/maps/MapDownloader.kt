@@ -14,6 +14,20 @@ import java.net.URL
 import java.util.UUID
 import kotlin.coroutines.coroutineContext
 
+private fun detectRasterTileFormat(data: ByteArray): String? {
+    if (data.size >= 8 &&
+        data[0] == 0x89.toByte() && data[1] == 0x50.toByte() &&
+        data[2] == 0x4E.toByte() && data[3] == 0x47.toByte() &&
+        data[4] == 0x0D.toByte() && data[5] == 0x0A.toByte() &&
+        data[6] == 0x1A.toByte() && data[7] == 0x0A.toByte()
+    ) return "png"
+    if (data.size >= 3 &&
+        data[0] == 0xFF.toByte() && data[1] == 0xD8.toByte() &&
+        data[2] == 0xFF.toByte()
+    ) return "jpg"
+    return null
+}
+
 /** Fetches a single tile image; injectable for tests. */
 fun interface TileFetcher {
     /** Returns image bytes, or null when the tile is unavailable. */
@@ -40,7 +54,7 @@ class HttpTileFetcher(private val context: Context) : TileFetcher {
             } else {
                 connection.inputStream.use { stream ->
                     val data = stream.readBytes()
-                    if (isImage(data)) data else null
+                    if (detectRasterTileFormat(data) != null) data else null
                 }
             }
         } catch (_: Exception) {
@@ -48,13 +62,6 @@ class HttpTileFetcher(private val context: Context) : TileFetcher {
         } finally {
             connection.disconnect()
         }
-    }
-
-    private fun isImage(data: ByteArray): Boolean {
-        if (data.size < 8) return false
-        val png = data[0] == 0x89.toByte() && data[1] == 'P'.code.toByte()
-        val jpeg = data[0] == 0xFF.toByte() && data[1] == 0xD8.toByte()
-        return png || jpeg
     }
 
     companion object {
@@ -148,14 +155,19 @@ class MapDownloader(
             )
             var completed = 0
             var failed = 0
+            var downloadedFormat: String? = null
             emit(Event.Progress(0, 0, total))
 
             for (tile in TilePlan.tiles(request.bounds, request.minZoom, request.maxZoom)) {
                 coroutineContext.ensureActive()
                 val data = fetcher.fetch(TilePlan.url(request.source.urlTemplate, tile))
-                if (data == null || data.isEmpty()) {
+                val format = data?.let(::detectRasterTileFormat)
+                if (data == null || format == null ||
+                    (downloadedFormat != null && downloadedFormat != format)
+                ) {
                     failed++
                 } else {
+                    downloadedFormat = format
                     insert.clearBindings()
                     insert.bindLong(1, tile.zoom.toLong())
                     insert.bindLong(2, tile.x.toLong())
@@ -183,6 +195,10 @@ class MapDownloader(
                 return@flow
             }
 
+            database.execSQL(
+                "UPDATE metadata SET value=? WHERE name='format'",
+                arrayOf(downloadedFormat ?: "png")
+            )
             database.setTransactionSuccessful()
             database.endTransaction()
             database.close()
