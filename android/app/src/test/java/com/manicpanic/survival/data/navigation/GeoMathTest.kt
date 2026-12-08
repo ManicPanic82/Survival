@@ -99,4 +99,17 @@ class GeoMathTest {
         assertEquals("1.5 km", GeoMath.formatDistance(1.5))
         assertEquals("12 km", GeoMath.formatDistance(12.4))
     }
+
+    @Test
+    fun coordinateFormattingUsesHemispheresAndStableDecimals() {
+        assertEquals("51.50740° N, 0.12760° W", GeoMath.formatCoordinates(51.5074, -0.1276))
+        assertEquals("33.90000° S, 151.20000° E", GeoMath.formatCoordinates(-33.9, 151.2))
+    }
+
+    @Test
+    fun headingAndDeclinationFormatting() {
+        assertEquals("97° E", GeoMath.formatHeading(97f))
+        assertEquals("+0.8° E", GeoMath.formatDeclination(0.8f))
+        assertEquals("-1.2° W", GeoMath.formatDeclination(-1.2f))
+    }
 }

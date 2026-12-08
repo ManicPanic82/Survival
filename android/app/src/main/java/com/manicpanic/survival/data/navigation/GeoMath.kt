@@ -4,6 +4,8 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
+import java.util.Locale
+import kotlin.math.abs
 
 /**
  * Geographic math utilities for offline navigation.
@@ -94,6 +96,24 @@ object GeoMath {
         val sector = ((normalized + 22.5) / 45.0).toInt() % 8
         return CARDINAL_DIRECTIONS[sector]
     }
+
+    /**
+     * Formats a coordinate with hemisphere suffixes and a locale-stable
+     * decimal separator, e.g. `51.50740° N, 0.12760° W`.
+     */
+    fun formatCoordinates(latitude: Double, longitude: Double): String = "%.5f° %s, %.5f° %s".format(
+        Locale.US,
+        abs(latitude), if (latitude >= 0) "N" else "S",
+        abs(longitude), if (longitude >= 0) "E" else "W"
+    )
+
+    /** Formats a heading with its cardinal direction, e.g. `97° E`. */
+    fun formatHeading(degrees: Float): String =
+        "%.0f° %s".format(Locale.US, degrees, toCardinal(degrees.toDouble()))
+
+    /** Formats magnetic declination with its hemisphere, e.g. `+0.8° E`. */
+    fun formatDeclination(degrees: Float): String =
+        "%+.1f° %s".format(Locale.US, degrees, if (degrees >= 0) "E" else "W")
 
     /**
      * Formats a distance in kilometres into a human-readable string.

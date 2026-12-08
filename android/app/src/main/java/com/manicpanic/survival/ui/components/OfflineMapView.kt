@@ -33,6 +33,7 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.FillLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.sources.GeoJsonSource
@@ -59,6 +60,8 @@ fun OfflineMapView(
     modifier: Modifier = Modifier,
     initialCenter: GeoPoint? = null,
     attribution: String? = null,
+    headingDegrees: Float? = null,
+    accuracyMeters: Float? = null,
     onDestinationSelected: (GeoPoint) -> Unit
 ) {
     val context = LocalContext.current
@@ -112,6 +115,8 @@ fun OfflineMapView(
                     backtrack = backtrack,
                     focusPoint = focusPoint,
                     focusRequestId = focusRequestId,
+                    headingDegrees = headingDegrees,
+                    accuracyMeters = accuracyMeters,
                     onDestinationSelected = currentOnDestinationSelected.value
                 )
             },
@@ -132,10 +137,14 @@ private class MapLibreMapHolder(
     private var trackSource: GeoJsonSource? = null
     private var trackStartSource: GeoJsonSource? = null
     private var bearingSource: GeoJsonSource? = null
+    private var accuracySource: GeoJsonSource? = null
+    private var headingSource: GeoJsonSource? = null
     private var latestUserPoint: GeoPoint? = null
     private var latestDestination: NavigationDestination? = null
     private var latestTrackPoints: List<GeoPoint> = emptyList()
     private var latestBacktrack = false
+    private var latestHeadingDegrees: Float? = null
+    private var latestAccuracyMeters: Float? = null
     private var latestFocusPoint: GeoPoint? = null
     private var latestFocusRequestId = Int.MIN_VALUE
     private var appliedFocusRequestId = Int.MIN_VALUE
@@ -224,6 +233,8 @@ private class MapLibreMapHolder(
         backtrack: Boolean,
         focusPoint: GeoPoint?,
         focusRequestId: Int,
+        headingDegrees: Float?,
+        accuracyMeters: Float?,
         onDestinationSelected: (GeoPoint) -> Unit
     ) {
         latestUserPoint = userPoint
@@ -232,6 +243,8 @@ private class MapLibreMapHolder(
         latestBacktrack = backtrack
         latestFocusPoint = focusPoint
         latestFocusRequestId = focusRequestId
+        latestHeadingDegrees = headingDegrees
+        latestAccuracyMeters = accuracyMeters
         destinationCallback = onDestinationSelected
         updateOverlays()
         applyFocusIfChanged()
@@ -243,6 +256,10 @@ private class MapLibreMapHolder(
         trackSource = GeoJsonSource(SOURCE_TRACK, EMPTY_FEATURE_COLLECTION).also { style.addSource(it) }
         trackStartSource = GeoJsonSource(SOURCE_TRACK_START, EMPTY_FEATURE_COLLECTION).also { style.addSource(it) }
         bearingSource = GeoJsonSource(SOURCE_BEARING, EMPTY_FEATURE_COLLECTION).also { style.addSource(it) }
+        accuracySource = GeoJsonSource(SOURCE_ACCURACY, EMPTY_FEATURE_COLLECTION)
+            .also { style.addSource(it) }
+        headingSource = GeoJsonSource(SOURCE_HEADING, EMPTY_FEATURE_COLLECTION)
+            .also { style.addSource(it) }
 
         style.addLayer(
             LineLayer(LAYER_TRACK, SOURCE_TRACK).apply {
@@ -263,6 +280,31 @@ private class MapLibreMapHolder(
             }
         )
         style.addLayer(circleLayer(LAYER_TRACK_START, SOURCE_TRACK_START, Color.rgb(0x2E, 0x7D, 0x32), 8f))
+        style.addLayer(
+            FillLayer(LAYER_ACCURACY, SOURCE_ACCURACY).apply {
+                setProperties(
+                    PropertyFactory.fillColor(Color.rgb(0x1E, 0x88, 0xE5)),
+                    PropertyFactory.fillOpacity(0.16f)
+                )
+            }
+        )
+        style.addLayer(
+            LineLayer(LAYER_ACCURACY_OUTLINE, SOURCE_ACCURACY).apply {
+                setProperties(
+                    PropertyFactory.lineColor(Color.rgb(0x1E, 0x88, 0xE5)),
+                    PropertyFactory.lineWidth(1.5f)
+                )
+            }
+        )
+        style.addLayer(
+            LineLayer(LAYER_HEADING, SOURCE_HEADING).apply {
+                setProperties(
+                    PropertyFactory.lineColor(Color.rgb(0xFF, 0xA0, 0x00)),
+                    PropertyFactory.lineWidth(3f),
+                    PropertyFactory.lineCap("round")
+                )
+            }
+        )
         style.addLayer(circleLayer(LAYER_USER, SOURCE_USER, Color.rgb(0x1E, 0x88, 0xE5), 7f))
         style.addLayer(circleLayer(LAYER_DESTINATION, SOURCE_DESTINATION, Color.rgb(0xE5, 0x39, 0x35), 8f))
     }
@@ -295,6 +337,12 @@ private class MapLibreMapHolder(
                     emptyList()
                 }
             )
+        )
+        accuracySource?.setGeoJson(
+            accuracyCollection(latestUserPoint, latestAccuracyMeters)
+        )
+        headingSource?.setGeoJson(
+            headingCollection(latestUserPoint, latestHeadingDegrees)
         )
     }
 
@@ -358,12 +406,21 @@ private class MapLibreMapHolder(
         private const val SOURCE_TRACK = "survival-track"
         private const val SOURCE_TRACK_START = "survival-track-start"
         private const val SOURCE_BEARING = "survival-bearing"
+        private const val SOURCE_ACCURACY = "survival-gps-accuracy"
+        private const val SOURCE_HEADING = "survival-device-heading"
         private const val LAYER_USER = "survival-user-layer"
         private const val LAYER_DESTINATION = "survival-destination-layer"
         private const val LAYER_TRACK = "survival-track-layer"
         private const val LAYER_TRACK_START = "survival-track-start-layer"
         private const val LAYER_BEARING = "survival-bearing-layer"
+        private const val LAYER_ACCURACY = "survival-gps-accuracy-fill"
+        private const val LAYER_ACCURACY_OUTLINE = "survival-gps-accuracy-outline"
+        private const val LAYER_HEADING = "survival-device-heading-layer"
         private const val EMPTY_FEATURE_COLLECTION = """{"type":"FeatureCollection","features":[]}"""
+
+        private const val EARTH_RADIUS_METRES = 6_371_008.8
+        private const val ACCURACY_CIRCLE_SEGMENTS = 48
+        private const val HEADING_RAY_METRES = 100.0
 
         private fun pointCollection(point: GeoPoint?): String {
             val features = JSONArray()
@@ -405,6 +462,89 @@ private class MapLibreMapHolder(
                 .put("type", "FeatureCollection")
                 .put("features", JSONArray().put(feature))
                 .toString()
+        }
+
+        private fun destinationPoint(
+            origin: GeoPoint,
+            distanceMetres: Double,
+            bearingDegrees: Double
+        ): GeoPoint {
+            val angularDistance = distanceMetres / EARTH_RADIUS_METRES
+            val bearing = Math.toRadians(bearingDegrees)
+            val latitude = Math.toRadians(origin.latitude)
+            val longitude = Math.toRadians(origin.longitude)
+
+            val destinationLatitude = kotlin.math.asin(
+                kotlin.math.sin(latitude) * kotlin.math.cos(angularDistance) +
+                    kotlin.math.cos(latitude) * kotlin.math.sin(angularDistance) *
+                    kotlin.math.cos(bearing)
+            )
+
+            val destinationLongitude = longitude + kotlin.math.atan2(
+                kotlin.math.sin(bearing) * kotlin.math.sin(angularDistance) *
+                    kotlin.math.cos(latitude),
+                kotlin.math.cos(angularDistance) -
+                    kotlin.math.sin(latitude) * kotlin.math.sin(destinationLatitude)
+            )
+
+            val normalisedLongitude =
+                (Math.toDegrees(destinationLongitude) + 540.0) % 360.0 - 180.0
+
+            return GeoPoint(
+                Math.toDegrees(destinationLatitude),
+                normalisedLongitude
+            )
+        }
+
+        private fun accuracyCollection(
+            center: GeoPoint?,
+            accuracyMetres: Float?
+        ): String {
+            if (center == null || accuracyMetres == null ||
+                !accuracyMetres.isFinite() || accuracyMetres <= 0f
+            ) return EMPTY_FEATURE_COLLECTION
+
+            val ring = JSONArray()
+
+            for (index in 0..ACCURACY_CIRCLE_SEGMENTS) {
+                val bearing = index * 360.0 / ACCURACY_CIRCLE_SEGMENTS
+                val point = destinationPoint(center, accuracyMetres.toDouble(), bearing)
+                ring.put(JSONArray().put(point.longitude).put(point.latitude))
+            }
+
+            val polygonCoordinates = JSONArray().put(ring)
+
+            val feature = JSONObject()
+                .put("type", "Feature")
+                .put(
+                    "geometry",
+                    JSONObject()
+                        .put("type", "Polygon")
+                        .put("coordinates", polygonCoordinates)
+                )
+                .put("properties", JSONObject())
+
+            return JSONObject()
+                .put("type", "FeatureCollection")
+                .put("features", JSONArray().put(feature))
+                .toString()
+        }
+
+        private fun headingCollection(
+            origin: GeoPoint?,
+            headingDegrees: Float?
+        ): String {
+            if (origin == null || headingDegrees == null ||
+                !headingDegrees.isFinite()
+            ) return EMPTY_FEATURE_COLLECTION
+
+            val endpoint = destinationPoint(
+                origin,
+                HEADING_RAY_METRES,
+                headingDegrees.toDouble()
+            )
+
+            return lineCollection(listOf(origin, endpoint))
         }
     }
 }

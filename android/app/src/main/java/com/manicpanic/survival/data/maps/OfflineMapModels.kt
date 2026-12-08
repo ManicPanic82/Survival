@@ -100,7 +100,16 @@ data class OfflineMapMetadata(
         bounds?.contains(latitude, longitude) ?: true
 
     val coverageLabel: String
-        get() = bounds?.let {
-            "%.3f..%.3f N, %.3f..%.3f E".format(it.south, it.north, it.west, it.east)
-        } ?: "coverage unknown"
+        get() = bounds?.let { b ->
+            "${formatLatitude(b.south)}..${formatLatitude(b.north)}, " +
+                "${formatLongitude(b.west)}..${formatLongitude(b.east)}"
+        } ?: "Coverage unknown"
+
+    private fun formatLatitude(value: Double): String = "%.3f° %s".format(
+        java.util.Locale.US, kotlin.math.abs(value), if (value >= 0) "N" else "S"
+    )
+
+    private fun formatLongitude(value: Double): String = "%.3f° %s".format(
+        java.util.Locale.US, kotlin.math.abs(value), if (value >= 0) "E" else "W"
+    )
 }

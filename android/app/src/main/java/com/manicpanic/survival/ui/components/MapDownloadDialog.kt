@@ -12,6 +12,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import com.manicpanic.survival.ui.theme.errorText
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -172,7 +173,7 @@ fun MapDownloadDialog(
                     Text(
                         "Attribution is required and will be shown on the map.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = MaterialTheme.colorScheme.errorText
                     )
                 }
                 val httpAuthority = url.removePrefix("http://").substringBefore('/').substringBefore('?').lowercase()
@@ -186,7 +187,7 @@ fun MapDownloadDialog(
                     Text(
                         "Use HTTPS for external sources. HTTP is allowed only for local development servers.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = MaterialTheme.colorScheme.errorText
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -238,24 +239,24 @@ fun MapDownloadDialog(
                     !templateValid -> Text(
                         "Enter an HTTPS URL containing {z}, {x} and {y}.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = MaterialTheme.colorScheme.errorText
                     )
                     tileCount == null -> Text(
                         "Enter a valid centre, radius and zoom range.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = MaterialTheme.colorScheme.errorText
                     )
                     tileCount > MapDownloader.MAX_TILES -> Text(
                         "%,d tiles is too many for one download (limit %,d). Reduce the area or zoom range."
                             .format(tileCount, MapDownloader.MAX_TILES),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = MaterialTheme.colorScheme.errorText
                     )
                     tileCount > 10_000 -> Text(
                         "%,d tiles will be downloaded. This may take a while and use significant storage."
                             .format(tileCount),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = MaterialTheme.colorScheme.errorText
                     )
                     else -> Text(
                         "%,d tiles to download.".format(tileCount),
@@ -285,7 +286,7 @@ fun MapDownloadDialog(
                     Text(
                         it,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = MaterialTheme.colorScheme.errorText
                     )
                 }
             }

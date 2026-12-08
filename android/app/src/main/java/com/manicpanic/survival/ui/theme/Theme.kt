@@ -1,5 +1,6 @@
 package com.manicpanic.survival.ui.theme
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -42,3 +43,10 @@ fun SurvivalTheme(content: @Composable () -> Unit) {
         content = content
     )
 }
+
+/**
+ * High-contrast error text colour for the dark tactical surfaces.
+ * [ColorScheme.error] stays crimson for fills/badges; use this for text.
+ */
+val ColorScheme.errorText: Color
+    get() = Color(0xFFFFB4AB)

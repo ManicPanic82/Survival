@@ -12,6 +12,7 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +41,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -50,9 +52,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -64,6 +68,7 @@ import com.manicpanic.survival.data.maps.MapDownloader
 import com.manicpanic.survival.data.maps.MapSettings
 import com.manicpanic.survival.data.maps.OfflineMapRepository
 import com.manicpanic.survival.data.navigation.BritishNationalGrid
+import com.manicpanic.survival.data.navigation.CompassHeading
 import com.manicpanic.survival.data.navigation.CompassProvider
 import com.manicpanic.survival.data.navigation.GeoMath
 import com.manicpanic.survival.data.navigation.GeoPoint
@@ -77,7 +82,9 @@ import com.manicpanic.survival.data.navigation.NavigationTrackStore
 import com.manicpanic.survival.data.navigation.NavigationTrackingService
 import com.manicpanic.survival.ui.components.MapDownloadDialog
 import com.manicpanic.survival.ui.components.OfflineMapView
+import com.manicpanic.survival.ui.theme.errorText
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -329,14 +336,35 @@ fun MapNavigationScreen() {
         exportingTrack = null
     }
 
-    // Centre the map on the first real position fix, but only once.
+    // Centre the map on the first usable position fix, but only once.
     var didAutoCenter by remember { mutableStateOf(false) }
     LaunchedEffect(fix) {
         val point = fix?.point
-        if (!didAutoCenter && point != null) {
+        if (!didAutoCenter && point != null && fix?.isUsable == true) {
             didAutoCenter = true
             focusOn(point)
         }
+    }
+
+    // Tick so fix age and staleness stay live even when no new fixes arrive.
+    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(permissionGranted) {
+        if (permissionGranted) {
+            while (true) {
+                nowMillis = System.currentTimeMillis()
+                delay(1_000L)
+            }
+        }
+    }
+    val gpsAgeSeconds = fix?.let { ((nowMillis - it.timestampMillis).coerceAtLeast(0L) / 1000L) }
+    val currentFix = fix
+    val gpsStatus = when {
+        !permissionGranted -> "Permission required"
+        currentFix == null ->
+            if (locationProvider.isLocationAvailable()) "Waiting for GPS fix" else "Location services off"
+        gpsAgeSeconds != null && gpsAgeSeconds > 30L -> "Last fix is stale"
+        currentFix.accuracyMeters > 50f -> "Weak accuracy"
+        else -> "Position acquired"
     }
 
     // The foreground service owns GPS sampling so recording continues while the
@@ -417,25 +445,39 @@ fun MapNavigationScreen() {
             color = MaterialTheme.colorScheme.surfaceVariant
         ) {
             if (selectedMap != null) {
-                OfflineMapView(
-                    maps = renderMaps,
-                    userPoint = fix?.point,
-                    destination = destination,
-                    trackPoints = (selectedTrack ?: activeTrack)?.points?.map { it.point } ?: emptyList(),
-                    backtrack = backtracking,
-                    focusPoint = focusPoint,
-                    focusRequestId = focusRequestId,
-                    modifier = Modifier.fillMaxSize(),
-                    initialCenter = fix?.point,
-                    attribution = attribution,
-                    onDestinationSelected = { point ->
-                        destination = NavigationDestination(
-                            id = "map-${point.latitude}-${point.longitude}",
-                            label = "Map point",
-                            point = point
-                        )
-                    }
-                )
+                Box(modifier = Modifier.fillMaxSize()) {
+                    OfflineMapView(
+                        maps = renderMaps,
+                        userPoint = fix?.point,
+                        destination = destination,
+                        trackPoints = (selectedTrack ?: activeTrack)?.points?.map { it.point } ?: emptyList(),
+                        backtrack = backtracking,
+                        focusPoint = focusPoint,
+                        focusRequestId = focusRequestId,
+                        modifier = Modifier.fillMaxSize(),
+                        initialCenter = fix?.point,
+                        headingDegrees = heading?.trueHeadingDegrees,
+                        accuracyMeters = fix?.accuracyMeters,
+                        onDestinationSelected = { point ->
+                            destination = NavigationDestination(
+                                id = "map-${point.latitude}-${point.longitude}",
+                                label = "Map point",
+                                point = point
+                            )
+                        }
+                    )
+                    Text(
+                        text = attribution,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .background(Color.Black.copy(alpha = 0.55f))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
             } else {
                 Box(contentAlignment = Alignment.Center) {
                     Column(
@@ -464,12 +506,32 @@ fun MapNavigationScreen() {
             }
         }
 
+        // Pinned instrument strip: the core navigation readout always stays visible.
+        NavigationInstrumentStrip(
+            gpsStatus = gpsStatus,
+            gpsAgeSeconds = gpsAgeSeconds,
+            accuracyMeters = fix?.accuracyMeters,
+            heading = heading,
+            compassAvailable = compassProvider.isCompassAvailable(),
+            solution = solution,
+            turnLabel = turnLabel,
+            recording = activeTrack?.isRecording == true,
+            trackSummary = activeTrack?.let { track ->
+                if (track.points.size < 2) {
+                    "Recording · waiting for GPS samples"
+                } else {
+                    "Recording · ${track.points.size} pts · " +
+                        GeoMath.formatDistance(track.distanceMeters / 1000.0)
+                }
+            }
+        )
+
         // Lower panel: capped and scrollable so the map always keeps usable height
         // on small screens instead of collapsing to zero.
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 200.dp)
+                .heightIn(max = 150.dp)
                 .verticalScroll(rememberScrollState())
         ) {
 
@@ -496,7 +558,11 @@ fun MapNavigationScreen() {
 
             Box {
                 TextButton(onClick = { mapMenuExpanded = true }) {
-                    Text(regionalMap?.displayName ?: "Set regional map")
+                    Text(
+                        regionalMap?.displayName ?: "Set regional map",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
                 DropdownMenu(
                     expanded = mapMenuExpanded,
@@ -758,7 +824,7 @@ fun MapNavigationScreen() {
                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(waypoint.label)
                                     Text(
-                                        "%.5f, %.5f".format(
+                                        GeoMath.formatCoordinates(
                                             waypoint.point.latitude,
                                             waypoint.point.longitude
                                         ),
@@ -806,16 +872,6 @@ fun MapNavigationScreen() {
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    val gpsAgeSeconds = fix?.let {
-                        ((System.currentTimeMillis() - it.timestampMillis).coerceAtLeast(0L) / 1000L)
-                    }
-                    val gpsStatus = when {
-                        !permissionGranted -> "Permission required"
-                        fix == null -> if (locationProvider.isLocationAvailable()) "Waiting for GPS fix" else "Location services off"
-                        gpsAgeSeconds != null && gpsAgeSeconds > 30L -> "Last fix is stale"
-                        fix!!.accuracyMeters > 50f -> "Weak accuracy"
-                        else -> "Position acquired"
-                    }
                     Text(
                         gpsStatus,
                         style = MaterialTheme.typography.titleSmall,
@@ -825,8 +881,9 @@ fun MapNavigationScreen() {
                     )
                     fix?.let { current ->
                         InfoRow("Accuracy", "±%.0f m".format(current.accuracyMeters))
-                        InfoRow("Fix age", if (gpsAgeSeconds!! < 60L) "${gpsAgeSeconds}s ago" else "${gpsAgeSeconds / 60L}m ago")
-                        InfoRow("Position", "%.5f, %.5f".format(current.point.latitude, current.point.longitude))
+                        val age = gpsAgeSeconds ?: 0L
+                        InfoRow("Fix age", if (age < 60L) "${age}s ago" else "${age / 60L} min ago")
+                        InfoRow("Position", GeoMath.formatCoordinates(current.point.latitude, current.point.longitude))
                         InfoRow(
                             "OS grid reference",
                             if (!current.isUsable) {
@@ -843,11 +900,11 @@ fun MapNavigationScreen() {
                             "%.0f° %s true".format(it.trueHeadingDegrees, GeoMath.toCardinal(it.trueHeadingDegrees.toDouble()))
                         } ?: if (compassProvider.isCompassAvailable()) "Waiting for sensors" else "No compass sensor"
                     )
-                    heading?.let { InfoRow("Magnetic", "%.0f°".format(it.magneticHeadingDegrees)) }
+                    heading?.let { InfoRow("Magnetic", GeoMath.formatHeading(it.magneticHeadingDegrees)) }
                     heading?.let {
                         InfoRow("Calibration", if (it.accuracy == null) "Checking" else if (it.isCalibrated) "Good" else "Move phone in a figure-eight")
                     }
-                    heading?.let { InfoRow("Declination", "%+.1f°".format(it.magneticDeclinationDegrees)) }
+                    heading?.let { InfoRow("Declination", GeoMath.formatDeclination(it.magneticDeclinationDegrees)) }
                     val activeDestination = destination
                     if (activeDestination == null) {
                         Text(
@@ -882,7 +939,7 @@ fun MapNavigationScreen() {
                     Text(
                         "This map has no attribution in its metadata. Check the provider's licence before relying on or sharing it.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = MaterialTheme.colorScheme.errorText
                     )
                 }
                 val point = fix?.point
@@ -892,7 +949,7 @@ fun MapNavigationScreen() {
                     Text(
                         "No downloaded regional tile covers this position. The world overview may be shown instead.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = MaterialTheme.colorScheme.errorText
                     )
                 }
                 importMessage?.let {
@@ -977,6 +1034,84 @@ private fun PermissionBanner(
     }
 }
 
+@Composable
+private fun NavigationInstrumentStrip(
+    gpsStatus: String,
+    gpsAgeSeconds: Long?,
+    accuracyMeters: Float?,
+    heading: CompassHeading?,
+    compassAvailable: Boolean,
+    solution: NavigationSolution?,
+    turnLabel: String?,
+    recording: Boolean,
+    trackSummary: String?
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    gpsStatus,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = if (gpsStatus == "Position acquired") {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
+                Text(
+                    listOfNotNull(
+                        accuracyMeters?.let { "±%.0f m".format(it) },
+                        gpsAgeSeconds?.let { if (it < 60L) "${it}s" else "${it / 60L} min" }
+                    ).joinToString(" · ").ifBlank { "no fix" },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    heading?.let { "HDG ${GeoMath.formatHeading(it.trueHeadingDegrees)}" }
+                        ?: if (compassAvailable) "Compass waiting" else "No compass",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    solution?.let {
+                        "${GeoMath.formatHeading(it.bearingDegrees.toFloat())} · ${it.distanceLabel}"
+                    } ?: "No destination",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (solution != null) FontWeight.SemiBold else FontWeight.Normal,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            when {
+                turnLabel != null -> Text(
+                    "Turn: $turnLabel",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                recording -> Text(
+                    trackSummary ?: "Recording",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+    }
+}
+
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
@@ -997,7 +1132,7 @@ private fun CompassDial(
     targetBearingDegrees: Double?
 ) {
     val ring = MaterialTheme.colorScheme.outline
-    val needle = MaterialTheme.colorScheme.error
+    val needle = MaterialTheme.colorScheme.errorText
     val target = MaterialTheme.colorScheme.primary
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val centreColor = MaterialTheme.colorScheme.onSurface

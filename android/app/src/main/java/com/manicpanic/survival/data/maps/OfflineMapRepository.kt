@@ -18,13 +18,12 @@ class OfflineMapRepository(private val context: Context) {
         get() = File(context.filesDir, MAPS_DIRECTORY).apply { if (!exists()) mkdirs() }
 
     /** All readable map archives, sorted by display name. */
-    fun listMaps(): List<OfflineMapMetadata> {
-        val files = mapsDirectory.listFiles()?.filter { it.isFile && it.name.endsWith(MBTILES_EXTENSION) }
+    fun listMaps(): List<OfflineMapMetadata> =
+        mapsDirectory.listFiles()
+            ?.filter { it.isFile && it.name.endsWith(MBTILES_EXTENSION) }
+            ?.mapNotNull { readMetadata(it) }
+            ?.sortedBy { it.displayName.lowercase() }
             .orEmpty()
-        val result = files.mapNotNull { readMetadata(it) }.sortedBy { it.displayName.lowercase() }
-        android.util.Log.d("OfflineMapRepository", "files=${files.map { it.name }} maps=${result.map { it.id }}")
-        return result
-    }
 
     /** Files suitable for MapLibre's local MBTiles tile sources. */
     fun archiveFiles(): List<File> = listMaps().map { it.file }
