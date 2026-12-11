@@ -63,6 +63,12 @@ adb push the-survivor-Q4_K_M.gguf /sdcard/Android/data/com.richard.survival/file
 
 The GGUF is not committed to this repository (see `.gitignore`); provision
 `app/src/main/assets/gguf/the-survivor.gguf` locally before building the bundled APK.
+It is published as a GitHub Release asset (too large for normal git), so a fresh
+checkout can fetch it with:
+
+```powershell
+python scripts/download_model.py   # verifies sha256 after download
+```
 
 ## Runtime
 
