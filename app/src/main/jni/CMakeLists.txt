@@ -4,6 +4,13 @@ project(survival_native C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# AGP compiles the debug APK with CMAKE_BUILD_TYPE=Debug, i.e. -O0, which makes
+# on-device inference ~50x slower. Keep debug symbols but optimize.
+if (CMAKE_BUILD_TYPE STREQUAL "Debug")
+    set(CMAKE_C_FLAGS_DEBUG "-O2 -g")
+    set(CMAKE_CXX_FLAGS_DEBUG "-O2 -g")
+endif()
+
 # llama.cpp (submodule)
 set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
 set(GGML_LTO OFF CACHE BOOL "" FORCE)

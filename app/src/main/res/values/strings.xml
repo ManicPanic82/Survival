@@ -2,6 +2,9 @@
 <resources>
     <string name="app_name">Survival</string>
     <string name="search_hint">Search survival or first-aid topics</string>
+    <string name="search_start_hint">Type at least two characters, for example \"purify water\" or \"treat bleeding\".</string>
     <string name="no_results">No results. Try a different topic like \"purify water\", \"treat bleeding\", or \"dehydration\".</string>
-    <string name="retry">Try again</string>
+    <string name="search_failed">Search failed, try again</string>
+    <string name="clear_search">Clear search</string>
+    <string name="ask_in_chat">Ask in chat</string>
 </resources>

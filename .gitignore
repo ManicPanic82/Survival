@@ -1,5 +1,6 @@
 # Gradle / Android build
 .gradle/
+.kotlin/
 build/
 app/build/
 local.properties
@@ -8,6 +9,8 @@ local.properties
 
 # Prepared corpus + assets (rebuild with scripts/prepare_corpus.py)
 app/src/main/assets/corpus.db
+# 1.27 GB GGUF - provision locally (docs/MODEL.md); do not commit
+app/src/main/assets/gguf/the-survivor.gguf
 
 # Dev notes
 *.log

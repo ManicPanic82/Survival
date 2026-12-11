@@ -34,7 +34,12 @@ def main() -> int:
         ).fetchone()[0]
         if empties:
             failures.append(f"{empties} chunks have empty title/body")
-        # every source should have a meta entry if the db was built by prepare_corpus.py
+        if "chunk_count" in meta and int(meta["chunk_count"]) != n:
+            failures.append(
+                f"meta chunk_count={meta['chunk_count']} does not match rows={n}"
+            )
+        if n and "corpus_files" not in meta:
+            failures.append("meta is missing corpus_files")
         db.close()
         if failures:
             print("FAIL: " + "; ".join(failures))

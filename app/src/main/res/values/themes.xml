@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.Survival" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#121518</item>
+        <item name="android:statusBarColor">#121518</item>
+        <item name="android:navigationBarColor">#161A1E</item>
+    </style>
+</resources>

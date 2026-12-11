@@ -1,14 +1,14 @@
 package com.richard.survival.data
 
 import android.util.Log
-import com.richard.survival.native.NativeLib
 
 /**
  * Search entry point.
  *
  * Phase 1: keyword-index search over the corpus via [KeywordIndex].
- * Phase 2: hybrid scoring — fused = VECTOR_WEIGHT * cosine(query, emb) + KEYWORD_WEIGHT * keywordScore,
- * with THRESHOLD; chunks below it are dropped.
+ * Phase 2: hybrid scoring - fused = VECTOR_WEIGHT * cosine + KEYWORD_WEIGHT * keywordScore,
+ * with THRESHOLD; chunks below it are dropped. When the embedding model is unavailable the
+ * keyword score alone is used, so search keeps working on every device.
  * Phase 3: adds checklists + LLM paths elsewhere.
  */
 object HybridSearch {
@@ -31,30 +31,44 @@ object HybridSearch {
     }
 
     fun search(query: String, topK: Int = TOP_K): List<SearchHit> {
+        val q = query.trim()
+        if (q.isEmpty() || topK <= 0) return emptyList()
         synchronized(lock) {
-            val keywordHits = index.search(query, topK * 3)
+            val keywordHits = index.search(q, topK * 3)
             if (keywordHits.isEmpty()) return emptyList()
 
-            val vectorsEnabled = VectorStore.size() > 0
-            val queryVec = if (vectorsEnabled) NativeLib.embedQuery(query.trim()) else null
+            val queryVec = if (BgeEngine.isLoaded() && VectorStore.size() > 0) {
+                BgeEngine.embed(q)
+            } else {
+                null
+            }
+            val vectorsUsable = queryVec != null
 
             return keywordHits.map { (chunk, kwScore) ->
-                val vScore = if (vectorsEnabled) VectorStore.cosine(chunk.id, queryVec) else 0.0
-                val fused = if (vectorsEnabled) {
-                    VECTOR_WEIGHT * vScore + KEYWORD_WEIGHT * kwScore
-                } else kwScore
+                val vScore = if (vectorsUsable) VectorStore.cosine(chunk.id, queryVec) else 0.0
+                val score = if (vectorsUsable) fuseScores(kwScore, vScore) else kwScore
                 SearchHit(
                     id = chunk.id,
                     source = chunk.source,
                     title = chunk.title,
                     body = chunk.body,
-                    score = fused,
+                    score = score,
                     vectorScore = vScore,
+                    fusedScore = score,
                 )
-            }.filter { if (vectorsEnabled) it.score >= THRESHOLD else it.score > 0.0 }
-              .take(topK)
+            }
+                .filter { if (vectorsUsable) it.score >= THRESHOLD else it.score > 0.0 }
+                .sortedByDescending { it.score }
+                .take(topK)
         }
     }
 
-    fun chunk(id: Int): Chunk? = DatabaseRepo.chunkById(id)
+    fun chunk(id: Int): Chunk? = DatabaseRepo.chunkById(id) ?: index.chunk(id)
+
+    /**
+     * Weighted fusion of a keyword score (coverage * title boost, can exceed 1) and a cosine
+     * similarity in [-1, 1], clamped to [0, 1] so a single signal cannot dominate.
+     */
+    internal fun fuseScores(keyword: Double, vector: Double): Double =
+        VECTOR_WEIGHT * vector.coerceIn(0.0, 1.0) + KEYWORD_WEIGHT * keyword.coerceIn(0.0, 1.0)
 }

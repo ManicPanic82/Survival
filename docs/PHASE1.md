@@ -5,8 +5,8 @@ Gate: **app builds, Home screen shows keyword search results; prepare script wor
 ## On Windows (run after scaffold)
 
 ```powershell
-# 0) adb workspace (if not already):
-C:\Android\Sdk\platform-tools\adb.bat start-server
+# 0) one-time: initialize the llama.cpp submodule (needed for the native build)
+git submodule update --init llama.cpp
 
 # 1) prepare corpus (expect: OK + 0 chunks warning when sources absent)
 python scripts/prepare_corpus.py
@@ -14,19 +14,19 @@ python scripts/prepare_corpus.py
 # 2) verify corpus DB
 python scripts/verify_db.py
 
-# 3) unit tests (KeywordIndex on JVM)
-cd app
-../gradlew testDebugUnitTest --tests "com.richard.survival.data.*"
-cd ..
+# 3) unit tests (KeywordIndex/VectorStore/HybridSearch on the JVM)
+.\gradlew.bat :app:testDebugUnitTest --tests "com.richard.survival.data.*"
 
 # 4) assemble
-gradlew :app:assembleDebug
+.\gradlew.bat :app:assembleDebug
 ```
+
+Use JDK 17+ (the Gradle wrapper is 8.13; the Android Studio JBR or any JDK 17-21 works).
 
 ## Device validation (manual; no emulator on this machine)
 
 - `adb connect <device>` (physical phone)
-- `gradlew :app:installDebug`
+- `.\gradlew.bat :app:installDebug`
 - Open app → see Home screen with search bar
 - Type "boiling water" (after Phase 2 corpus has entries; now returns nothing)
 - Expected: app opens, no crashes; logcat shows `SurvivalApp: corpus loaded: N chunks` (check `Search-configurations`: zero corpus OK)

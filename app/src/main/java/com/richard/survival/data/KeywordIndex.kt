@@ -6,57 +6,76 @@ import java.util.Locale
 /**
  * In-memory keyword index over the corpus chunks.
  *
- * Phase 1 ships this. Phase 2 adds [VectorStore] + hybrid scoring in [HybridSearch].
+ * The index is built once in [load] and then queried by [search]: only chunks that share at
+ * least one query token are scored, so search cost scales with the number of candidates
+ * instead of the whole corpus.
  */
 class KeywordIndex {
-    private val chunks = mutableListOf<Chunk>()
-    private val inverted = HashMap<String, HashSet<Int>>()
-    private val stopWords = setOf("the", "a", "an", "to", "of", "how", "and", "or", "for", "do", "in", "is")
+    private val chunksById = LinkedHashMap<Int, Chunk>()
+    private val titleTokensById = HashMap<Int, Set<String>>()
+    private val inverted = HashMap<String, MutableSet<Int>>()
 
+    @Synchronized
     fun load(allChunks: List<Chunk>) {
-        synchronized(this) {
-            chunks.clear()
-            chunks.addAll(allChunks)
-            inverted.clear()
-            chunks.forEach { chunk ->
-                val haystack = chunk.title + " " + chunk.source + " " + chunk.body
-                tokenize(haystack).forEach { w ->
-                    inverted.getOrPut(w) { HashSet() }.add(chunk.id)
-                }
+        chunksById.clear()
+        titleTokensById.clear()
+        inverted.clear()
+        allChunks.forEach { chunk ->
+            chunksById[chunk.id] = chunk
+            val title = tokenize(chunk.title).filterNot { it in STOP_WORDS }.toSet()
+            titleTokensById[chunk.id] = title
+            val terms = title.asSequence() +
+                tokenize(chunk.body).asSequence() +
+                tokenize(chunk.source).asSequence()
+            terms.filterNot { it in STOP_WORDS }.forEach { term ->
+                inverted.getOrPut(term) { HashSet() }.add(chunk.id)
             }
         }
     }
 
-    fun size(): Int = chunks.size
+    @Synchronized
+    fun size(): Int = chunksById.size
 
-    /** Rank chunks whose title/body shares query tokens. Returns (chunk, score) pairs. */
+    /** Rank chunks whose title/body/source shares query tokens. Returns (chunk, score) pairs. */
+    @Synchronized
     fun search(query: String, topK: Int): List<Pair<Chunk, Double>> {
-        val qTokens = tokenize(query).filterNot { it in stopWords }
-        if (qTokens.isEmpty()) return emptyList()
-        val qSet = qTokens.toSet()
-        val titleTokensByChunk: Map<Int, List<String>> =
-            chunks.associate { it.id to tokenize(it.title) }
+        if (topK <= 0) return emptyList()
+        val qSet = tokenize(query).filterNot { it in STOP_WORDS }.toSet()
+        if (qSet.isEmpty()) return emptyList()
 
-        val scored = mutableMapOf<Int, Double>()
-        chunks.forEach { chunk ->
-            val bodyTokens = tokenize(chunk.body)
-            val hits = qSet.count { it in bodyTokens || it in titleTokensByChunk.getValue(chunk.id) }
-            if (hits > 0) {
-                val titleBoost = if (titleTokensByChunk.getValue(chunk.id).isNotEmpty()) 1.5 else 0.5
-                scored[chunk.id] = (hits.toDouble() / qSet.size) * titleBoost
-            }
+        val candidateIds = HashSet<Int>()
+        for (term in qSet) inverted[term]?.let { candidateIds.addAll(it) }
+
+        return candidateIds.mapNotNull { id ->
+            val chunk = chunksById[id] ?: return@mapNotNull null
+            val title = titleTokensById[id].orEmpty()
+            val matched = qSet.count { term -> inverted[term]?.contains(id) == true }
+            val titleHits = qSet.count { term -> term in title }
+            // Coverage in [0,1], rewarded up to +50% when the match is in the title.
+            val coverage = matched.toDouble() / qSet.size
+            val titleCoverage = titleHits.toDouble() / qSet.size
+            chunk to coverage * (1.0 + TITLE_BOOST * titleCoverage)
         }
-        return scored.entries
-            .mapNotNull { (id, score) -> chunks.find { it.id == id }?.let { it to score } }
-            .sortedByDescending { it.second }
+            .sortedWith(compareByDescending<Pair<Chunk, Double>> { it.second }.thenBy { it.first.id })
             .take(topK)
     }
 
-    fun chunk(id: Int): Chunk? = chunks.find { it.id == id }
+    @Synchronized
+    fun chunk(id: Int): Chunk? = chunksById[id]
 
     internal fun tokenize(text: String): List<String> {
         val norm = Normalizer.normalize(text.lowercase(Locale.US), Normalizer.Form.NFD)
-            .replace(Regex("[^A-Za-z0-9\\s]"), " ")
-        return norm.split(Regex("\\s+")).filter { it.length >= 2 }.distinct()
+            .replace(NON_ALNUM, " ")
+        return norm.split(WHITESPACE).filter { it.length >= 2 }.distinct()
+    }
+
+    private companion object {
+        const val TITLE_BOOST = 0.5
+
+        val NON_ALNUM = Regex("[^A-Za-z0-9\\s]")
+        val WHITESPACE = Regex("\\s+")
+        val STOP_WORDS = setOf(
+            "the", "a", "an", "to", "of", "how", "and", "or", "for", "do", "in", "is",
+        )
     }
 }

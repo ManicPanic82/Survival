@@ -1,13 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Phase 6: add androidx.core.app.ShortcutManagerImpl for "first aid" chip,
-         FOREGROUND_SERVICE_MEDIA for later LLM service if we later add a service wrapper -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <uses-feature
+        android:name="android.hardware.location.gps"
+        android:required="false" />
+
     <application
+        android:name=".SurvivalApplication"
         android:allowBackup="false"
+        android:icon="@drawable/ic_launcher"
         android:label="@string/app_name"
-        android:largeHeap="false">
+        android:largeHeap="false"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Survival"
+        android:usesCleartextTraffic="true"
+        tools:ignore="DataExtractionRules">
+
+        <service
+            android:name=".data.navigation.NavigationTrackingService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+
         <activity
-            android:name=".ui.MainActivity"
+            android:name=".MainActivity"
             android:exported="true"
             android:configChanges="orientation|screenSize|screenLayout|uiMode|keyboardHidden|locale|density|fontScale|touchscreen|colorMode">
             <intent-filter>
@@ -16,5 +40,4 @@
             </intent-filter>
         </activity>
     </application>
-    <uses-permission android:name="android.permission.INTERNET" />
 </manifest>

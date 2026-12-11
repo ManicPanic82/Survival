@@ -2,7 +2,6 @@ package com.richard.survival.data
 
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -44,6 +43,18 @@ class VectorStoreTest {
     fun cosine_antiparallel_negativeOne() {
         VectorStore.loadEmbeddings(mapOf(1 to vec(1f, 0f)))
         assertEquals(-1.0, VectorStore.cosine(1, vec(-2f, 0f)), 1e-6)
+    }
+
+    @Test
+    fun cosine_dimensionMismatch_returnsZero() {
+        VectorStore.loadEmbeddings(mapOf(1 to vec(1f, 0f)))
+        assertEquals(0.0, VectorStore.cosine(1, vec(1f, 0f, 0f)), 0.0)
+    }
+
+    @Test
+    fun cosine_zeroNorm_returnsZero() {
+        VectorStore.loadEmbeddings(mapOf(1 to vec(0f, 0f)))
+        assertEquals(0.0, VectorStore.cosine(1, vec(1f, 0f)), 0.0)
     }
 
     @Test

@@ -30,14 +30,19 @@ class KeywordIndexTest {
     }
 
     @Test
-    fun titleBoost_prefersTitleChunk() {
-        val c1 = Chunk(1, "a", "Dehydration Treatment", "body text with treatment info")
-        val c2 = Chunk(2, "b", "Water Treatment Steps", "add water and evaporate")
-        val i = idx(c1, c2)
-        val hits = i.search("dehydration", 5)
-        // Only c1 mentions "dehydration"; c2 doesn't mention it.
-        assertEquals(1, hits.size)
+    fun titleMatch_ranksAboveBodyMatch() {
+        val titleMatch = Chunk(1, "s", "Water Purification", "boil")
+        val bodyMatch = Chunk(2, "s", "Other Topic", "water purification details")
+        val hits = idx(titleMatch, bodyMatch).search("water purification", 5)
+        assertEquals(2, hits.size)
         assertEquals(1, hits[0].first.id)
+        assertTrue(hits[0].second > hits[1].second)
+    }
+
+    @Test
+    fun sourceToken_matches() {
+        val i = idx(Chunk(3, "water-procurement", "Purify", "boil it"))
+        assertEquals(3, i.search("procurement", 5).single().first.id)
     }
 
     @Test
@@ -71,5 +76,29 @@ class KeywordIndexTest {
         val chunks = (1..10).map { Chunk(it, "s", "topic $it", "water treatment $it water") }
         val i = idx(*chunks.toTypedArray())
         assertEquals(5, i.search("water", 5).size)
+        assertTrue(i.search("water", 0).isEmpty())
+    }
+
+    @Test
+    fun duplicateQueryTerms_doNotInflateScore() {
+        val single = idx(Chunk(1, "s", "Water", "boil")).search("water", 5).single().second
+        val repeated = idx(Chunk(1, "s", "Water", "boil")).search("water water water", 5).single().second
+        assertEquals(single, repeated, 1e-9)
+    }
+
+    @Test
+    fun equalScores_tieBreakById() {
+        val i = idx(Chunk(5, "s", "A", "water"), Chunk(3, "s", "B", "water"))
+        val hits = i.search("water", 5)
+        assertEquals(listOf(3, 5), hits.map { it.first.id })
+    }
+
+    @Test
+    fun reload_replacesOldCorpus() {
+        val i = idx(Chunk(1, "s", "Water", "boil"))
+        i.load(listOf(Chunk(2, "s", "Fire", "spark")))
+        assertEquals(1, i.size())
+        assertTrue(i.search("water", 5).isEmpty())
+        assertEquals(2, i.search("spark", 5).single().first.id)
     }
 }

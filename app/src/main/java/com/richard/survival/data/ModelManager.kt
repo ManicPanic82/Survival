@@ -4,6 +4,9 @@ import android.content.Context
 import android.util.Log
 import com.richard.survival.native.NativeLib
 import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
 import java.security.MessageDigest
 
 /**
@@ -12,6 +15,7 @@ import java.security.MessageDigest
  */
 object ModelManager {
     private const val TAG = "ModelManager"
+    private const val USER_AGENT = "SurvivalAndroid/0.1"
 
     data class ModelSpec(
         val id: String,
@@ -40,66 +44,92 @@ object ModelManager {
     fun ensure(context: Context, spec: ModelSpec): File? {
         val dst = localPath(context, spec)
         if (dst.exists()) {
-            if (spec.sha256 != null) {
-                val hash = sha256Hex(dst)
-                if (hash != spec.sha256) {
-                    Log.w(TAG, "sha256 mismatch for ${spec.id}; re-downloading")
-                    dst.delete()
-                } else {
-                    return dst
-                }
+            if (spec.sha256 != null && sha256Hex(dst) != spec.sha256) {
+                Log.w(TAG, "sha256 mismatch for ${spec.id}; re-downloading")
+                dst.delete()
+            } else {
+                return dst
             }
-            return dst
         }
-        try {
-            context.assets.open("models/${spec.id}.gguf").use { inp ->
-                dst.parentFile?.mkdirs()
-                inp.copyTo(dst.outputStream())
-            }
-            return dst
-        } catch (e: Exception) {
-            Log.d(TAG, "no bundled asset for ${spec.id}, will download from ${spec.url}")
+        if (copyBundledAsset(context, spec, dst)) return dst
+        if (!downloadFile(spec.url, dst)) return null
+        if (spec.sha256 != null && sha256Hex(dst) != spec.sha256) {
+            Log.e(TAG, "sha256 mismatch after downloading ${spec.id}")
+            dst.delete()
+            return null
         }
-        if (downloadFile(spec.url, dst)) return dst
-        return null
+        return dst
     }
 
+    private fun copyBundledAsset(context: Context, spec: ModelSpec, dst: File): Boolean {
+        return try {
+            context.assets.open("models/${spec.id}.gguf").use { input ->
+                dst.parentFile?.mkdirs()
+                dst.outputStream().use { output -> input.copyTo(output) }
+            }
+            if (spec.sha256 != null && sha256Hex(dst) != spec.sha256) {
+                Log.w(TAG, "bundled ${spec.id} failed sha256 check; discarding")
+                dst.delete()
+                false
+            } else {
+                true
+            }
+        } catch (e: Exception) {
+            Log.d(TAG, "no usable bundled asset for ${spec.id}: ${e.message}")
+            dst.delete()
+            false
+        }
+    }
+
+    /** Downloads [url] to [dest] through a temp file, so a failed transfer never looks installed. */
     fun downloadFile(url: String, dest: File): Boolean {
-        try {
-            val connection = java.net.URL(url).openConnection() as java.net.HttpURLConnection
-            connection.instanceFollowRedirects = true
-            connection.connectTimeout = 15000
-            connection.readTimeout = 30000
+        val tmp = File(dest.parentFile, "${dest.name}.part")
+        var connection: HttpURLConnection? = null
+        return try {
+            connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                instanceFollowRedirects = true
+                connectTimeout = 15_000
+                readTimeout = 30_000
+                setRequestProperty("User-Agent", USER_AGENT)
+            }
             connection.connect()
-            if (connection.responseCode != 200) {
-                Log.w(TAG, "download ${url} -> HTTP ${connection.responseCode}")
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                Log.w(TAG, "download $url -> HTTP ${connection.responseCode}")
                 return false
             }
             dest.parentFile?.mkdirs()
-            connection.inputStream.use { inp -> dest.outputStream().use { inp.copyTo(it, 8192) } }
+            connection.inputStream.use { input ->
+                tmp.outputStream().use { output -> input.copyTo(output, 8192) }
+            }
+            dest.delete()
+            if (!tmp.renameTo(dest)) throw IOException("could not move ${tmp.name} to ${dest.name}")
             Log.i(TAG, "downloaded ${dest.length()} bytes -> ${dest.absolutePath}")
-            return true
+            true
         } catch (e: Exception) {
             Log.e(TAG, "download failed for $url: ${e.message}")
-            return false
+            false
+        } finally {
+            tmp.delete()
+            connection?.disconnect()
         }
     }
 
     fun sha256Hex(file: File): String {
         val md = MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { inp ->
+        file.inputStream().use { input ->
             val buf = ByteArray(8192)
             while (true) {
-                val n = inp.read(buf)
+                val n = input.read(buf)
                 if (n <= 0) break
                 md.update(buf, 0, n)
             }
         }
-        return md.digest().joinToString("") { "%02x".format(it) }
+        return md.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
     }
 
     fun loadModel(context: Context, spec: ModelSpec): Boolean {
         val path = ensure(context, spec) ?: return false
+        if (!NativeLib.load()) return false
         Log.i(TAG, "loading ${spec.id} from ${path.absolutePath}")
         return NativeLib.loadBge(path.absolutePath)
     }
